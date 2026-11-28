@@ -194,6 +194,31 @@
 
     .msg.action .meta { color: #9ab8ff; }
 
+    .qr-box {
+      margin-top: 8px;
+      background: #ffffff;
+      color: #090b10;
+      padding: 10px;
+      border-radius: 10px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: 240px;
+    }
+
+    .qr-box img {
+      width: 190px;
+      height: 190px;
+      display: block;
+    }
+
+    .qr-caption {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-align: center;
+    }
+
     .radio-list {
       margin-top: 6px;
       display: flex;
@@ -239,6 +264,18 @@
       background: #e0533c;
       border-color: #e0533c;
       color: #fff;
+    }
+
+    button.toggle-on {
+      background: rgba(82, 214, 129, 0.22);
+      border-color: rgba(82, 214, 129, 0.6);
+      color: #b7f5cd;
+    }
+
+    button.toggle-off {
+      background: rgba(224, 83, 60, 0.2);
+      border-color: rgba(224, 83, 60, 0.55);
+      color: #ffb8ac;
     }
 
     input[type="text"] {
@@ -308,8 +345,18 @@
           <button id="mail-auto-btn">Auto-Email</button>
         </div>
 
+        <div class="btn-row">
+          <button type="button" id="wa-qr-btn">QR WhatsApp</button>
+          <button type="button" id="wa-auto-toggle-btn" class="toggle-on">Risposte WA: ON</button>
+        </div>
+
+        <div class="input-row">
+          <input type="text" id="wa-bridge-input" placeholder="URL Bridge WhatsApp QR (es. https://.../qr)..." autocomplete="off" />
+          <button type="button" id="wa-bridge-save-btn">Salva URL</button>
+        </div>
+
         <form class="input-row" id="text-form">
-          <input type="text" id="text-input" placeholder="Es. proviamo un po di musica trap ce l'hai?, aggiungi evento..." autocomplete="off" />
+          <input type="text" id="text-input" placeholder="Es. mostra qr whatsapp, attiva/disattiva risposte automatiche..." autocomplete="off" />
           <button type="submit">Esegui</button>
         </form>
 
@@ -333,7 +380,7 @@
   </div>
 
   <script>
-    const API_URL = 'AKfycbyk_O-3kWrYS7zeA8F25JxQLGg66F2IpH7g7hZevVqpu876cKrT8aqpCs3l75VlJMbn';
+    const API_URL = 'INSERISCI_QUI_IL_TUO_URL_EXEC';
 
     const RADIO_STREAMS = {
       lofi: 'https://streams.fluxfm.de/Chillhop/mp3-128/streams.fluxfm.de/',
@@ -440,6 +487,10 @@
     const micBtn = document.getElementById('mic-btn');
     const stopTtsBtn = document.getElementById('stop-tts-btn');
     const mailAutoBtn = document.getElementById('mail-auto-btn');
+    const waQrBtn = document.getElementById('wa-qr-btn');
+    const waAutoToggleBtn = document.getElementById('wa-auto-toggle-btn');
+    const waBridgeInput = document.getElementById('wa-bridge-input');
+    const waBridgeSaveBtn = document.getElementById('wa-bridge-save-btn');
     const stopRadioBtn = document.getElementById('stop-radio-btn');
     const radioStatusEl = document.getElementById('radio-status');
     const radioPlayer = document.getElementById('radio-player');
@@ -454,6 +505,24 @@
     let learnedRules = JSON.parse(localStorage.getItem('jarvis_learned_rules') || '[]');
     let savedStations = JSON.parse(localStorage.getItem('jarvis_saved_stations') || '[]');
     let onboardingState = JSON.parse(localStorage.getItem('jarvis_onboarding_state') || '{"email":"","whatsapp":"","company":"","permissionsApproved":false}');
+    let waAutoReplyEnabled = JSON.parse(localStorage.getItem('jarvis_wa_auto_enabled') || 'true');
+    let waBridgeUrl = localStorage.getItem('jarvis_wa_bridge_url') || '';
+
+    waBridgeInput.value = waBridgeUrl;
+
+    function renderWaToggleUI() {
+      localStorage.setItem('jarvis_wa_auto_enabled', JSON.stringify(Boolean(waAutoReplyEnabled)));
+      if (waAutoReplyEnabled) {
+        waAutoToggleBtn.textContent = 'Risposte WA: ON';
+        waAutoToggleBtn.classList.remove('toggle-off');
+        waAutoToggleBtn.classList.add('toggle-on');
+      } else {
+        waAutoToggleBtn.textContent = 'Risposte WA: OFF';
+        waAutoToggleBtn.classList.remove('toggle-on');
+        waAutoToggleBtn.classList.add('toggle-off');
+      }
+    }
+    renderWaToggleUI();
 
     function updateRulesBadge() {
       localStorage.setItem('jarvis_learned_rules', JSON.stringify(learnedRules));
@@ -484,6 +553,99 @@
       messagesEl.scrollTop = messagesEl.scrollHeight;
       return div;
     }
+
+    function appendQrCard(qrPayloadText, statusLabel) {
+      const div = document.createElement('div');
+      div.className = 'msg action';
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = 'COLLEGAMENTO WHATSAPP // QR CODE';
+      const info = document.createElement('div');
+      info.textContent = statusLabel;
+      div.appendChild(meta);
+      div.appendChild(info);
+
+      if (qrPayloadText) {
+        const qrBox = document.createElement('div');
+        qrBox.className = 'qr-box';
+        const img = document.createElement('img');
+        img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(qrPayloadText);
+        img.alt = 'QR Code WhatsApp';
+        const cap = document.createElement('div');
+        cap.className = 'qr-caption';
+        cap.textContent = 'Inquadra con WhatsApp > Dispositivi collegati';
+        qrBox.appendChild(img);
+        qrBox.appendChild(cap);
+        div.appendChild(qrBox);
+      }
+
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    async function triggerWhatsAppQr() {
+      const targetUrl = (waBridgeInput.value || waBridgeUrl || '').trim();
+      if (!targetUrl) {
+        appendQrCard(
+          'JARVIS-WA-CONNECT:' + (onboardingState.whatsapp || 'NO-NUMBER'),
+          'Nessun URL Bridge WhatsApp salvato: incolla l’endpoint /qr del tuo server WhatsApp (es. Baileys/Render) e clicca "Salva URL".'
+        );
+        return;
+      }
+
+      setState('THINKING', 'Recupero QR WhatsApp...');
+      try {
+        const res = await fetch(targetUrl, { cache: 'no-store' });
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const data = await res.json();
+          if (data.connected || data.status === 'CONNECTED' || data.status === 'READY') {
+            appendMessage('action', 'WhatsApp già collegato' + (data.phone ? ' (' + data.phone + ')' : '') + '.');
+          } else if (data.qr) {
+            appendQrCard(data.qr, 'QR Code WhatsApp pronto per la scansione.');
+          } else {
+            appendQrCard(targetUrl, 'Risposta bridge ricevuta: ' + JSON.stringify(data).slice(0, 120));
+          }
+        } else {
+          appendQrCard(targetUrl, 'Endpoint QR collegato: ' + targetUrl);
+        }
+      } catch (err) {
+        appendQrCard(targetUrl, 'Impossibile leggere il bridge (' + err.message + '). Verifica CORS/URL del server WhatsApp.');
+      }
+      setState('IDLE', 'Pronto');
+    }
+
+    async function setWhatsAppAutoReply(nextEnabled, announceInChat = true) {
+      waAutoReplyEnabled = Boolean(nextEnabled);
+      renderWaToggleUI();
+      try {
+        const res = await callBackend({ action: 'set_whatsapp_auto_reply', enabled: waAutoReplyEnabled });
+        if (res && typeof res.whatsappAutoReplyEnabled === 'boolean') {
+          waAutoReplyEnabled = res.whatsappAutoReplyEnabled;
+          renderWaToggleUI();
+        }
+      } catch (e) {}
+
+      if (announceInChat) {
+        const msg = waAutoReplyEnabled
+          ? 'Risposte automatiche WhatsApp ATTIVATE.'
+          : 'Risposte automatiche WhatsApp DISATTIVATE.';
+        appendMessage('jarvis', msg);
+        speakText(msg);
+      }
+    }
+
+    waQrBtn.addEventListener('click', triggerWhatsAppQr);
+
+    waAutoToggleBtn.addEventListener('click', () => {
+      setWhatsAppAutoReply(!waAutoReplyEnabled, true);
+    });
+
+    waBridgeSaveBtn.addEventListener('click', () => {
+      waBridgeUrl = waBridgeInput.value.trim();
+      localStorage.setItem('jarvis_wa_bridge_url', waBridgeUrl);
+      appendMessage('action', waBridgeUrl ? ('URL Bridge WhatsApp salvato: ' + waBridgeUrl) : 'URL Bridge WhatsApp svuotato.');
+    });
 
     function appendRadioList(title, stations, autoplayFirst) {
       const div = document.createElement('div');
@@ -678,10 +840,19 @@
         onboardingState = res.onboarding;
         updateRulesBadge();
       }
+      if (typeof res.whatsappAutoReplyEnabled === 'boolean') {
+        waAutoReplyEnabled = res.whatsappAutoReplyEnabled;
+        renderWaToggleUI();
+      }
       const actions = Array.isArray(res.actions) ? res.actions : [];
       actions.forEach((act) => {
         const p = act.payload || act;
-        if (act.type === 'search_radio') {
+        if (act.type === 'wa_qr') {
+          triggerWhatsAppQr();
+        } else if (act.type === 'wa_auto_toggle') {
+          waAutoReplyEnabled = Boolean(act.enabled);
+          renderWaToggleUI();
+        } else if (act.type === 'search_radio') {
           searchItalianRadioStations(p.countrycode || 'IT', p.tag || 'trap', Boolean(p.autoplay));
         } else if (act.type === 'play_radio') {
           playRadioStation(p.stationName || p.station, p.streamUrl);
@@ -721,6 +892,20 @@
       appendMessage('user', userText);
 
       const lower = userText.toLowerCase();
+      if (lower.includes('disattiva') && lower.includes('whatsapp')) {
+        await setWhatsAppAutoReply(false, true);
+        return;
+      }
+      if ((lower.includes('attiva') || lower.includes('riattiva')) && lower.includes('whatsapp') && lower.includes('rispost')) {
+        await setWhatsAppAutoReply(true, true);
+        return;
+      }
+      if (lower.includes('qr') && lower.includes('whatsapp')) {
+        appendMessage('jarvis', 'Mostro il QR code per collegare WhatsApp.');
+        await triggerWhatsAppQr();
+        return;
+      }
+
       if (lower.includes('ferma radio') || lower.includes('stop radio')) {
         stopRadioStation();
         const msg = 'Radio fermata.';
