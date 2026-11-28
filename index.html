@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JARVIS 3D // Local Voice</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #07080c;
+      --panel: rgba(14, 17, 26, 0.78);
+      --border: rgba(212, 175, 55, 0.3);
+      --gold: #d4af37;
+      --gold-soft: rgba(212, 175, 55, 0.16);
+      --text: #f3f4f8;
+      --muted: #9aa3b8;
+      --user-bubble: rgba(212, 175, 55, 0.16);
+      --jarvis-bubble: rgba(255, 255, 255, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(circle at 50% 35%, #141826 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #canvas-container { position: fixed; inset: 0; z-index: 1; }
+
+    .hud {
+      position: relative;
+      z-index: 2;
+      height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      padding: 18px;
+      gap: 14px;
+      pointer-events: none;
+    }
+
+    .hud > * { pointer-events: auto; }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 18px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      font-size: 0.92rem;
+      color: var(--gold);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: rgba(0, 0, 0, 0.35);
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 10px var(--gold);
+    }
+
+    .center-spacer {
+      min-height: 100px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      pointer-events: none;
+    }
+
+    .live-interim {
+      max-width: 720px;
+      text-align: center;
+      font-size: 0.98rem;
+      color: var(--gold);
+      background: rgba(7, 8, 12, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 16px;
+      margin-bottom: 8px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .live-interim.visible { opacity: 1; }
+
+    .bottom-dock {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 14px;
+      max-height: 45vh;
+    }
+
+    @media (max-width: 860px) {
+      .bottom-dock { grid-template-columns: 1fr; max-height: 55vh; }
+    }
+
+    .transcript-box, .controls-panel {
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .transcript-box { min-height: 190px; }
+    .controls-panel { padding: 16px; justify-content: space-between; gap: 12px; }
+
+    .box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 4px;
+    }
+
+    .msg {
+      padding: 10px 13px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      line-height: 1.45;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      white-space: pre-wrap;
+    }
+
+    .msg.user {
+      background: var(--user-bubble);
+      border-color: rgba(212, 175, 55, 0.35);
+      align-self: flex-end;
+      max-width: 88%;
+    }
+
+    .msg.jarvis {
+      background: var(--jarvis-bubble);
+      align-self: flex-start;
+      max-width: 92%;
+    }
+
+    .msg .meta {
+      font-size: 0.7rem;
+      color: var(--gold);
+      margin-bottom: 3px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+    }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--gold-soft);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.86rem;
+    }
+
+    button:hover { background: rgba(212, 175, 55, 0.28); }
+
+    button.primary {
+      background: var(--gold);
+      color: #090b10;
+      border-color: var(--gold);
+      flex: 1;
+    }
+
+    button.primary.active {
+      background: #e0533c;
+      border-color: #e0533c;
+      color: #fff;
+    }
+
+    .text-fallback { display: flex; gap: 8px; }
+
+    input[type="text"] {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="hud">
+    <header>
+      <div class="brand"><span>J.A.R.V.I.S // 3D CORE</span></div>
+      <div class="status-pill">
+        <span class="dot"></span>
+        <span id="status-text">Pronto</span>
+      </div>
+    </header>
+
+    <div class="center-spacer">
+      <div class="live-interim" id="interim-box"></div>
+    </div>
+
+    <div class="bottom-dock">
+      <div class="transcript-box">
+        <div class="box-header">
+          <span>Trascrizione Live</span>
+          <button id="clear-btn" style="padding: 4px 10px; font-size: 0.72rem;">Pulisci</button>
+        </div>
+        <div class="messages" id="messages"></div>
+      </div>
+
+      <div class="controls-panel">
+        <div>
+          <div class="box-header"><span>Controllo Vocale &amp; Testo</span></div>
+          <p style="font-size: 0.82rem; color: var(--muted); line-height: 1.4;">
+            Clicca <strong>Avvia Microfono</strong>, parla, poi clicca <strong>Invia Voce</strong>.
+          </p>
+        </div>
+
+        <div class="btn-row">
+          <button id="mic-btn" class="primary">Avvia Microfono</button>
+          <button id="test-tts-btn">Test Voce</button>
+          <button id="stop-tts-btn">Zittisci</button>
+        </div>
+
+        <form class="text-fallback" id="text-form">
+          <input type="text" id="text-input" placeholder="Scrivi un comando se preferisci..." autocomplete="off" />
+          <button type="submit">Invia</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Inserisci qui il tuo URL /exec del deployment Apps Script
+    const API_URL = 'https://script.google.com/macros/s/AKfycbyk_O-3kWrYS7zeA8F25JxQLGg66F2IpH7g7hZevVqpu876cKrT8aqpCs3l75VlJMbn/exec';
+
+    // --- 1. SCENA 3D ---
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.z = 5.5;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    const coreGroup = new THREE.Group();
+    scene.add(coreGroup);
+
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xd4af37, wireframe: true, transparent: true, opacity: 0.75 });
+    const coreMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.35, 2), coreMat);
+    coreGroup.add(coreMesh);
+
+    const innerMesh = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.75, 1),
+      new THREE.MeshBasicMaterial({ color: 0xfff0b8, wireframe: true, transparent: true, opacity: 0.45 })
+    );
+    coreGroup.add(innerMesh);
+
+    const ring1 = new THREE.Mesh(
+      new THREE.TorusGeometry(2.05, 0.015, 16, 100),
+      new THREE.MeshBasicMaterial({ color: 0xd4af37, transparent: true, opacity: 0.45 })
+    );
+    ring1.rotation.x = Math.PI / 3;
+    coreGroup.add(ring1);
+
+    const ring2 = new THREE.Mesh(
+      new THREE.TorusGeometry(2.35, 0.012, 16, 100),
+      new THREE.MeshBasicMaterial({ color: 0x8ea4d2, transparent: true, opacity: 0.35 })
+    );
+    ring2.rotation.y = Math.PI / 4;
+    coreGroup.add(ring2);
+
+    const particleCount = 450;
+    const positions = new Float32Array(particleCount * 3);
+    for (let i = 0; i < particleCount; i++) {
+      const radius = 2.7 + Math.random() * 2.2;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos((Math.random() * 2) - 1);
+      positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+      positions[i * 3 + 2] = radius * Math.cos(phi);
+    }
+    const particlesGeo = new THREE.BufferGeometry();
+    particlesGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const particles = new THREE.Points(
+      particlesGeo,
+      new THREE.PointsMaterial({ color: 0xd4af37, size: 0.035, transparent: true, opacity: 0.65 })
+    );
+    scene.add(particles);
+
+    let aiState = 'IDLE';
+    const clock = new THREE.Clock();
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      const t = clock.getElapsedTime();
+      let speed = 0.25, pulseAmp = 0.04, pulseFreq = 2.0;
+
+      if (aiState === 'LISTENING') {
+        speed = 0.65; pulseAmp = 0.12; pulseFreq = 6.0; coreMat.color.setHex(0x52d681);
+      } else if (aiState === 'THINKING') {
+        speed = 1.4; pulseAmp = 0.09; pulseFreq = 9.0; coreMat.color.setHex(0x7aa2f7);
+      } else if (aiState === 'SPEAKING') {
+        speed = 0.85; pulseAmp = 0.16; pulseFreq = 11.0; coreMat.color.setHex(0xd4af37);
+      } else {
+        coreMat.color.setHex(0xd4af37);
+      }
+
+      const scale = 1 + Math.sin(t * pulseFreq) * pulseAmp;
+      coreMesh.scale.set(scale, scale, scale);
+      coreMesh.rotation.y += 0.005 * speed;
+      coreMesh.rotation.x += 0.002 * speed;
+      innerMesh.rotation.y -= 0.01 * speed;
+      innerMesh.rotation.z += 0.006 * speed;
+      ring1.rotation.z += 0.004 * speed;
+      ring2.rotation.x -= 0.005 * speed;
+      particles.rotation.y = t * 0.03;
+
+      renderer.render(scene, camera);
+    }
+    animate3D();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // --- 2. UI & TRASCRIZIONE ---
+    const messagesEl = document.getElementById('messages');
+    const interimEl = document.getElementById('interim-box');
+    const statusTextEl = document.getElementById('status-text');
+    const micBtn = document.getElementById('mic-btn');
+    const testTtsBtn = document.getElementById('test-tts-btn');
+    const stopTtsBtn = document.getElementById('stop-tts-btn');
+    const clearBtn = document.getElementById('clear-btn');
+    const textForm = document.getElementById('text-form');
+    const textInput = document.getElementById('text-input');
+    const conversationHistory = [];
+
+    function setState(newState, label) {
+      aiState = newState;
+      statusTextEl.textContent = label;
+    }
+
+    function appendMessage(role, text) {
+      conversationHistory.push({ role, text });
+      const div = document.createElement('div');
+      div.className = 'msg ' + role;
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = role === 'user' ? 'TU' : 'JARVIS';
+      const body = document.createElement('div');
+      body.textContent = text;
+      div.appendChild(meta);
+      div.appendChild(body);
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function setInterim(text) {
+      if (text && text.trim()) {
+        interimEl.textContent = text.trim();
+        interimEl.classList.add('visible');
+      } else {
+        interimEl.textContent = '';
+        interimEl.classList.remove('visible');
+      }
+    }
+
+    // --- 3. SINTESI VOCALE ---
+    let isSpeaking = false;
+
+    function speakText(text) {
+      if (!text || !('speechSynthesis' in window)) return;
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+      const clean = String(text).replace(/[*#_`~]/g, '').trim();
+      const utterance = new SpeechSynthesisUtterance(clean);
+      utterance.lang = 'it-IT';
+      utterance.rate = 1.02;
+      utterance.pitch = 0.96;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const itVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('it'));
+      if (itVoice) utterance.voice = itVoice;
+      utterance.onstart = () => { isSpeaking = true; setState('SPEAKING', 'JARVIS sta parlando'); };
+      utterance.onend = utterance.onerror = () => { isSpeaking = false; setState('IDLE', 'Pronto'); };
+      setTimeout(() => {
+        try { window.speechSynthesis.speak(utterance); } catch (e) {}
+      }, 60);
+    }
+
+    testTtsBtn.addEventListener('click', () => speakText('Sistemi vocali attivi. Dimmi pure.'));
+    stopTtsBtn.addEventListener('click', () => {
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      isSpeaking = false;
+      setState('IDLE', 'Pronto');
+    });
+
+    // --- 4. BACKEND ---
+    async function callBackend(payload) {
+      if (!API_URL || API_URL.includes('INSERISCI_QUI')) {
+        throw new Error('Inserisci il tuo URL /exec in API_URL dentro index.html');
+      }
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    }
+
+    // --- 5. MICROFONO + TRASCRIZIONE ---
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
+    let activeStream = null;
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || '').split(',')[1] || '');
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    micBtn.addEventListener('click', async () => {
+      if (isSpeaking) return;
+
+      if (!isRecording) {
+        try {
+          activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const options = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+            ? { mimeType: 'audio/webm;codecs=opus' }
+            : {};
+          mediaRecorder = new MediaRecorder(activeStream, options);
+          audioChunks = [];
+
+          mediaRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) audioChunks.push(e.data);
+          };
+
+          mediaRecorder.onstop = async () => {
+            if (activeStream) {
+              activeStream.getTracks().forEach(t => t.stop());
+              activeStream = null;
+            }
+            const mimeType = mediaRecorder.mimeType || 'audio/webm';
+            const blob = new Blob(audioChunks, { type: mimeType });
+            audioChunks = [];
+
+            if (blob.size < 500) {
+              setState('IDLE', 'Audio troppo corto');
+              setInterim('');
+              return;
+            }
+
+            setState('THINKING', 'Trascrizione voce...');
+            setInterim('Trascrizione in corso...');
+
+            try {
+              const base64 = await blobToBase64(blob);
+              const data = await callBackend({ action: 'transcribe', base64Audio: base64, mimeType });
+              setInterim('');
+              if (!data || !data.ok) {
+                appendMessage('jarvis', 'Errore trascrizione: ' + (data && data.error ? data.error : 'sconosciuto'));
+                setState('IDLE', 'Errore');
+                return;
+              }
+              if (!data.text) {
+                setState('IDLE', 'Nessuna parola rilevata');
+                return;
+              }
+              await sendToJarvis(data.text);
+            } catch (err) {
+              setInterim('');
+              appendMessage('jarvis', 'Errore trascrizione: ' + err.message);
+              setState('IDLE', 'Errore');
+            }
+          };
+
+          mediaRecorder.start();
+          isRecording = true;
+          micBtn.textContent = 'Invia Voce';
+          micBtn.classList.add('active');
+          setState('LISTENING', 'Sto registrando...');
+          setInterim('Parla ora, poi clicca "Invia Voce".');
+        } catch (err) {
+          setInterim('');
+          setState('IDLE', 'Errore mic: ' + (err.name || err.message));
+          appendMessage('jarvis', 'Errore microfono: ' + (err.message || err.name));
+        }
+      } else {
+        isRecording = false;
+        micBtn.textContent = 'Avvia Microfono';
+        micBtn.classList.remove('active');
+        try {
+          if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+        } catch (e) {}
+      }
+    });
+
+    async function sendToJarvis(userText) {
+      appendMessage('user', userText);
+      setState('THINKING', 'JARVIS elabora...');
+      try {
+        const res = await callBackend({
+          action: 'chat',
+          userMessage: userText,
+          history: conversationHistory.slice(-10)
+        });
+        if (!res || !res.ok) {
+          appendMessage('jarvis', 'Attenzione: ' + (res && res.error ? res.error : 'Errore backend'));
+          setState('IDLE', 'Errore');
+          return;
+        }
+        appendMessage('jarvis', res.reply);
+        speakText(res.reply);
+      } catch (err) {
+        appendMessage('jarvis', 'Errore di comunicazione: ' + err.message);
+        setState('IDLE', 'Errore');
+      }
+    }
+
+    textForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = textInput.value.trim();
+      if (!val) return;
+      textInput.value = '';
+      sendToJarvis(val);
+    });
+
+    clearBtn.addEventListener('click', () => {
+      messagesEl.innerHTML = '';
+      conversationHistory.length = 0;
+      setInterim('');
+    });
+  </script>
+</body>
+</html>
