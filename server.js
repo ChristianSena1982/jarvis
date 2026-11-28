@@ -122,6 +122,14 @@ app.get('/qr', (req, res) => {
   });
 });
 
+const path = require('path');
+
+// ... dopo aver creato `const app = express();` e i tuoi middleware ...
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 app.get('/status', (req, res) => {
   if (!checkAuth(req, res)) return;
   res.json({
