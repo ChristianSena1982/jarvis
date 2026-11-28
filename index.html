@@ -194,6 +194,25 @@
 
     .msg.action .meta { color: #9ab8ff; }
 
+    .radio-list {
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .radio-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+
     .btn-row, .input-row { display: flex; gap: 8px; flex-wrap: wrap; }
 
     button {
@@ -290,7 +309,7 @@
         </div>
 
         <form class="input-row" id="text-form">
-          <input type="text" id="text-input" placeholder="Comando (es. metti web radio, aggiungi evento domani alle 18...)" autocomplete="off" />
+          <input type="text" id="text-input" placeholder="Es. cerca web radio italiane trap, aggiungi evento..." autocomplete="off" />
           <button type="submit">Esegui</button>
         </form>
 
@@ -305,7 +324,7 @@
             <span id="rules-count">0 regole</span>
           </div>
           <div class="input-row">
-            <input type="text" id="teach-input" placeholder="Istruisci JARVIS (es. quando dico radio avvia jazz)..." autocomplete="off" />
+            <input type="text" id="teach-input" placeholder="Istruisci JARVIS (es. cerca sempre radio italiane)..." autocomplete="off" />
             <button type="button" id="teach-btn">Memorizza</button>
           </div>
         </div>
@@ -416,7 +435,7 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // --- 2. UI, AUTO-ISTRUZIONE E RADIO ---
+    // --- 2. UI, RADIO BROWSER API & AUTO-ISTRUZIONE ---
     const messagesEl = document.getElementById('messages');
     const interimEl = document.getElementById('interim-box');
     const statusTextEl = document.getElementById('status-text');
@@ -435,6 +454,7 @@
 
     const conversationHistory = [];
     let learnedRules = JSON.parse(localStorage.getItem('jarvis_learned_rules') || '[]');
+    let savedStations = JSON.parse(localStorage.getItem('jarvis_saved_stations') || '[]');
 
     function updateRulesBadge() {
       localStorage.setItem('jarvis_learned_rules', JSON.stringify(learnedRules));
@@ -462,6 +482,46 @@
       div.appendChild(body);
       messagesEl.appendChild(div);
       messagesEl.scrollTop = messagesEl.scrollHeight;
+      return div;
+    }
+
+    function appendRadioList(title, stations, autoplayFirst) {
+      const div = document.createElement('div');
+      div.className = 'msg action';
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = 'WEB RADIO TROVATE';
+      const heading = document.createElement('div');
+      heading.textContent = title;
+      div.appendChild(meta);
+      div.appendChild(heading);
+
+      const list = document.createElement('div');
+      list.className = 'radio-list';
+
+      stations.slice(0, 6).forEach((st) => {
+        const row = document.createElement('div');
+        row.className = 'radio-item';
+        const label = document.createElement('span');
+        label.textContent = `${st.name}${st.bitrate ? ' (' + st.bitrate + 'k)' : ''}`;
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.textContent = 'Ascolta';
+        playBtn.style.padding = '4px 9px';
+        playBtn.style.fontSize = '0.72rem';
+        playBtn.addEventListener('click', () => playRadioStation(st.name, st.url));
+        row.appendChild(label);
+        row.appendChild(playBtn);
+        list.appendChild(row);
+      });
+
+      div.appendChild(list);
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+
+      if (autoplayFirst && stations.length > 0) {
+        playRadioStation(stations[0].name, stations[0].url);
+      }
     }
 
     function setInterim(text) {
@@ -475,15 +535,15 @@
     }
 
     function playRadioStation(station, customUrl) {
-      const key = String(station || 'lofi').toLowerCase();
-      const url = customUrl || RADIO_STREAMS[key] || RADIO_STREAMS.lofi;
+      const key = String(station || 'lofi');
+      const url = customUrl || RADIO_STREAMS[key.toLowerCase()] || RADIO_STREAMS.lofi;
       radioPlayer.src = url;
       radioPlayer.play().then(() => {
-        radioStatusEl.textContent = 'Radio: ' + key.toUpperCase() + ' attiva';
-        appendMessage('action', 'Web radio avviata (' + key + ').');
+        radioStatusEl.textContent = 'Radio: ' + key + ' attiva';
+        appendMessage('action', 'In riproduzione: ' + key + '.');
       }).catch((err) => {
         radioStatusEl.textContent = 'Radio: errore stream';
-        appendMessage('action', 'Errore avvio radio: ' + err.message);
+        appendMessage('action', 'Impossibile avviare "' + key + '": ' + err.message);
       });
     }
 
@@ -498,22 +558,91 @@
 
     stopRadioBtn.addEventListener('click', stopRadioStation);
 
-    // --- 3. VOCE IN USCITA ---
+    async function searchItalianRadioStations(countrycode = 'IT', tag = 'trap', autoplay = false) {
+      const cleanCountry = String(countrycode || 'IT').toUpperCase();
+      const cleanTag = String(tag || 'trap').toLowerCase().trim();
+
+      const queryUrls = [
+        `https://de1.api.radio-browser.info/json/stations/search?countrycode=${encodeURIComponent(cleanCountry)}&tag=${encodeURIComponent(cleanTag)}&hidebroken=true&limit=8`,
+        `https://de1.api.radio-browser.info/json/stations/search?countrycode=${encodeURIComponent(cleanCountry)}&tag=hip%20hop&hidebroken=true&limit=8`,
+        `https://de1.api.radio-browser.info/json/stations/search?countrycode=${encodeURIComponent(cleanCountry)}&tag=${encodeURIComponent(cleanTag)}&hidebroken=true&limit=8`
+      ];
+
+      let found = [];
+      for (let i = 0; i < queryUrls.length; i++) {
+        try {
+          const resp = await fetch(queryUrls[i], {
+            headers: { 'User-Agent': 'Jarvis3D/1.0' }
+          });
+          if (!resp.ok) continue;
+          const data = await resp.json();
+          if (Array.isArray(data) && data.length > 0) {
+            found = data
+              .filter(s => s && (s.url_resolved || s.url))
+              .map(s => ({
+                name: (s.name || 'Radio').trim(),
+                url: (s.url_resolved || s.url).trim(),
+                bitrate: s.bitrate || 0,
+                tags: s.tags || ''
+              }));
+            if (found.length > 0) break;
+          }
+        } catch (e) {}
+      }
+
+      if (!found.length) {
+        appendMessage('action', `Nessuna radio trovata per "${cleanTag}" (${cleanCountry}).`);
+        return;
+      }
+
+      savedStations = found.concat(savedStations).slice(0, 20);
+      localStorage.setItem('jarvis_saved_stations', JSON.stringify(savedStations));
+      appendRadioList(`Stazioni (${cleanCountry}) per "${cleanTag}":`, found, autoplay);
+    }
+
+    // --- 3. VOCE PIÙ NATURALE ---
     let isSpeaking = false;
+    let cachedVoices = [];
+
+    function loadVoices() {
+      if ('speechSynthesis' in window) {
+        cachedVoices = window.speechSynthesis.getVoices() || [];
+      }
+    }
+    loadVoices();
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function pickBestItalianVoice() {
+      const voices = (window.speechSynthesis && window.speechSynthesis.getVoices && window.speechSynthesis.getVoices()) || cachedVoices || [];
+      const itVoices = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('it'));
+      if (!itVoices.length) return null;
+
+      const preferredKeywords = ['natural', 'neural', 'google', 'elsa', 'cosimo', 'lucia', 'alice', 'isabella'];
+      for (const kw of preferredKeywords) {
+        const match = itVoices.find(v => v.name && v.name.toLowerCase().includes(kw));
+        if (match) return match;
+      }
+      return itVoices[0];
+    }
 
     function speakText(text) {
       if (!text || !('speechSynthesis' in window)) return;
       try { window.speechSynthesis.cancel(); } catch (e) {}
+
       const clean = String(text).replace(/[*#_`~]/g, '').trim();
       const utterance = new SpeechSynthesisUtterance(clean);
       utterance.lang = 'it-IT';
-      utterance.rate = 1.03;
-      utterance.pitch = 0.96;
-      const voices = window.speechSynthesis.getVoices() || [];
-      const itVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('it'));
-      if (itVoice) utterance.voice = itVoice;
+      utterance.rate = 0.98;
+      utterance.pitch = 1.0;
+
+      const bestVoice = pickBestItalianVoice();
+      if (bestVoice) utterance.voice = bestVoice;
+
       utterance.onstart = () => { isSpeaking = true; setState('SPEAKING', 'JARVIS parla'); };
       utterance.onend = utterance.onerror = () => { isSpeaking = false; setState('IDLE', 'Pronto'); };
+
       setTimeout(() => {
         try { window.speechSynthesis.speak(utterance); } catch (e) {}
       }, 60);
@@ -548,16 +677,24 @@
       }
       const actions = Array.isArray(res.actions) ? res.actions : [];
       actions.forEach((act) => {
-        if (act.type === 'play_radio') {
-          const p = act.payload || act;
-          playRadioStation(p.station, p.streamUrl);
+        const p = act.payload || act;
+        if (act.type === 'search_radio') {
+          searchItalianRadioStations(p.countrycode || 'IT', p.tag || 'trap', Boolean(p.autoplay));
+        } else if (act.type === 'play_radio') {
+          playRadioStation(p.stationName || p.station, p.streamUrl);
         } else if (act.type === 'stop_radio') {
           stopRadioStation();
         } else if (act.type === 'calendar_add') {
           if (act.ok) {
             appendMessage('action', 'Calendario aggiornato: "' + act.detail.title + '" (' + act.detail.start + ').');
           } else {
-            appendMessage('action', 'Errore calendario: ' + (act.error || 'permesso o data non valida'));
+            appendMessage('action', 'Errore calendario: ' + (act.error || 'errore'));
+          }
+        } else if (act.type === 'send_email') {
+          if (act.ok) {
+            appendMessage('action', 'Email inviata a ' + act.detail.to + ' ("' + act.detail.subject + '").');
+          } else {
+            appendMessage('action', 'Errore invio email: ' + (act.error || 'errore'));
           }
         } else if (act.type === 'email_auto_reply') {
           if (act.ok) {
@@ -577,6 +714,20 @@
 
     async function sendToJarvis(userText) {
       appendMessage('user', userText);
+
+      const lower = userText.toLowerCase();
+      if ((lower.includes('radio') || lower.includes('web radio')) && (lower.includes('cerca') || lower.includes('lista') || lower.includes('trova'))) {
+        const tagMatch = lower.match(/\b(trap|hip hop|rap|jazz|rock|chill|lofi|house|techno|pop|italiana|latina)\b/);
+        const tag = tagMatch ? tagMatch[1] : 'trap';
+        const autoplay = lower.includes('avvia') || lower.includes('metti') || lower.includes('fai partire');
+        setState('THINKING', 'Ricerca radio...');
+        appendMessage('jarvis', `Ecco le web radio italiane per "${tag}":`);
+        await searchItalianRadioStations('IT', tag, autoplay);
+        speakText(`Ho cercato le web radio italiane ${tag}.`);
+        setState('IDLE', 'Pronto');
+        return;
+      }
+
       setState('THINKING', 'JARVIS esegue...');
       try {
         const res = await callBackend({
