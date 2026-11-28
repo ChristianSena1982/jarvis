@@ -170,6 +170,53 @@ async function startWhatsApp() {
   }
 }
 
+const fs = require('fs');
+const AUTH_DIR = path.join(__dirname, 'auth_info_baileys');
+
+async function restoreAuthFromAppsScript() {
+  if (!APPS_SCRIPT_EXEC_URL) return;
+  try {
+    const resp = await fetch(APPS_SCRIPT_EXEC_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'whatsapp_session', subAction: 'load' }),
+      redirect: 'follow'
+    });
+    const json = JSON.parse(await resp.text());
+    if (json && json.ok && json.files && Object.keys(json.files).length > 0) {
+      fs.mkdirSync(AUTH_DIR, { recursive: true });
+      for (const [name, content] of Object.entries(json.files)) {
+        fs.writeFileSync(path.join(AUTH_DIR, name), Buffer.from(content, 'base64'));
+      }
+      console.log('Sessione WhatsApp ripristinata da Apps Script.');
+    }
+  } catch (err) {
+    console.error('Errore ripristino sessione:', err.message);
+  }
+}
+
+async function backupAuthToAppsScript() {
+  if (!APPS_SCRIPT_EXEC_URL || !fs.existsSync(AUTH_DIR)) return;
+  try {
+    const files = {};
+    for (const name of fs.readdirSync(AUTH_DIR)) {
+      const full = path.join(AUTH_DIR, name);
+      if (fs.statSync(full).isFile()) {
+        files[name] = fs.readFileSync(full).toString('base64');
+      }
+    }
+    await fetch(APPS_SCRIPT_EXEC_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'whatsapp_session', subAction: 'save', files }),
+      redirect: 'follow'
+    });
+    console.log('Sessione WhatsApp salvata su Apps Script.');
+  } catch (err) {
+    console.error('Errore backup sessione:', err.message);
+  }
+}
+
 function checkAuth(req, res) {
   if (!BRIDGE_TOKEN) return true;
   const token = req.headers['x-bridge-token'] || req.query.token || '';
