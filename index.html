@@ -356,7 +356,7 @@
         </div>
 
         <form class="input-row" id="text-form">
-          <input type="text" id="text-input" placeholder="Es. mostra qr whatsapp, attiva/disattiva risposte automatiche..." autocomplete="off" />
+          <input type="text" id="text-input" placeholder="Es. mostra qr whatsapp, attiva/disattiva risposte automatiche, pagamenti..." autocomplete="off" />
           <button type="submit">Esegui</button>
         </form>
 
@@ -371,7 +371,7 @@
             <span id="rules-count">0 regole</span>
           </div>
           <div class="input-row">
-            <input type="text" id="teach-input" placeholder="Istruisci JARVIS (es. email, whatsapp, azienda, permessi)..." autocomplete="off" />
+            <input type="text" id="teach-input" placeholder="Istruisci JARVIS (es. pagamenti, email, whatsapp, azienda)..." autocomplete="off" />
             <button type="button" id="teach-btn">Memorizza</button>
           </div>
         </div>
@@ -586,10 +586,7 @@
     async function triggerWhatsAppQr() {
       const targetUrl = (waBridgeInput.value || waBridgeUrl || '').trim();
       if (!targetUrl) {
-        appendQrCard(
-          'JARVIS-WA-CONNECT:' + (onboardingState.whatsapp || 'NO-NUMBER'),
-          'Nessun URL Bridge WhatsApp salvato: incolla l’endpoint /qr del tuo server WhatsApp (es. Baileys/Render) e clicca "Salva URL".'
-        );
+        appendMessage('action', 'Inserisci l’URL del server WhatsApp QR (es. https://.../qr) nel campo apposito e clicca "Salva URL".');
         return;
       }
 
@@ -600,17 +597,17 @@
         if (contentType.includes('application/json')) {
           const data = await res.json();
           if (data.connected || data.status === 'CONNECTED' || data.status === 'READY') {
-            appendMessage('action', 'WhatsApp già collegato' + (data.phone ? ' (' + data.phone + ')' : '') + '.');
+            appendMessage('action', 'WhatsApp collegato' + (data.phone ? ' (' + data.phone + ')' : '') + '. Risposte automatiche: ' + (waAutoReplyEnabled ? 'ATTIVE' : 'DISATTIVATE') + '.');
           } else if (data.qr) {
             appendQrCard(data.qr, 'QR Code WhatsApp pronto per la scansione.');
           } else {
-            appendQrCard(targetUrl, 'Risposta bridge ricevuta: ' + JSON.stringify(data).slice(0, 120));
+            appendMessage('action', 'QR non ancora generato dal server (' + (data.status || 'in attesa') + '). Riprova tra qualche secondo.');
           }
         } else {
           appendQrCard(targetUrl, 'Endpoint QR collegato: ' + targetUrl);
         }
       } catch (err) {
-        appendQrCard(targetUrl, 'Impossibile leggere il bridge (' + err.message + '). Verifica CORS/URL del server WhatsApp.');
+        appendMessage('action', 'Errore bridge WhatsApp: ' + err.message);
       }
       setState('IDLE', 'Pronto');
     }
@@ -871,7 +868,7 @@
             appendMessage('action', 'Errore invio email: ' + (act.error || 'errore'));
           }
         } else if (act.type === 'missing_address') {
-          appendMessage('action', 'Dati incompleti: prima email e WhatsApp, poi nome azienda, poi permessi.');
+          appendMessage('action', 'Indirizzo email mancante per l’invio.');
         } else if (act.type === 'email_auto_reply') {
           if (act.ok) {
             appendMessage('action', 'Email automatiche inviate: ' + act.detail.processedCount + '.');
