@@ -346,17 +346,12 @@
         </div>
 
         <div class="btn-row">
-          <button type="button" id="wa-qr-btn">QR WhatsApp</button>
+          <button type="button" id="wa-qr-btn">Collega WhatsApp (QR)</button>
           <button type="button" id="wa-auto-toggle-btn" class="toggle-on">Risposte WA: ON</button>
         </div>
 
-        <div class="input-row">
-          <input type="text" id="wa-bridge-input" placeholder="URL Bridge WhatsApp QR (es. https://.../qr)..." autocomplete="off" />
-          <button type="button" id="wa-bridge-save-btn">Salva URL</button>
-        </div>
-
         <form class="input-row" id="text-form">
-          <input type="text" id="text-input" placeholder="Es. mostra qr whatsapp, attiva/disattiva risposte automatiche, pagamenti..." autocomplete="off" />
+          <input type="text" id="text-input" placeholder="Scrivi un comando a JARVIS..." autocomplete="off" />
           <button type="submit">Esegui</button>
         </form>
 
@@ -367,12 +362,12 @@
 
         <div class="sub-block">
           <div class="box-header" style="margin-bottom: 0;">
-            <span>Auto-Istruzione &amp; Regole Apprese</span>
+            <span>Regole &amp; Pagamenti</span>
             <span id="rules-count">0 regole</span>
           </div>
           <div class="input-row">
-            <input type="text" id="teach-input" placeholder="Istruisci JARVIS (es. pagamenti, email, whatsapp, azienda)..." autocomplete="off" />
-            <button type="button" id="teach-btn">Memorizza</button>
+            <input type="text" id="teach-input" placeholder="Es. per i pagamenti chiedi..." autocomplete="off" />
+            <button type="button" id="teach-btn">Salva</button>
           </div>
         </div>
       </div>
@@ -381,6 +376,7 @@
 
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbyk_O-3kWrYS7zeA8F25JxQLGg66F2IpH7g7hZevVqpu876cKrT8aqpCs3l75VlJMbn/exec';
+    const WA_SERVER_BASE_URL = 'INSERISCI_QUI_URL_DEL_WEB_SERVICE_WHATSAPP';
 
     const RADIO_STREAMS = {
       lofi: 'https://streams.fluxfm.de/Chillhop/mp3-128/streams.fluxfm.de/',
@@ -489,8 +485,6 @@
     const mailAutoBtn = document.getElementById('mail-auto-btn');
     const waQrBtn = document.getElementById('wa-qr-btn');
     const waAutoToggleBtn = document.getElementById('wa-auto-toggle-btn');
-    const waBridgeInput = document.getElementById('wa-bridge-input');
-    const waBridgeSaveBtn = document.getElementById('wa-bridge-save-btn');
     const stopRadioBtn = document.getElementById('stop-radio-btn');
     const radioStatusEl = document.getElementById('radio-status');
     const radioPlayer = document.getElementById('radio-player');
@@ -504,11 +498,7 @@
     const conversationHistory = [];
     let learnedRules = JSON.parse(localStorage.getItem('jarvis_learned_rules') || '[]');
     let savedStations = JSON.parse(localStorage.getItem('jarvis_saved_stations') || '[]');
-    let onboardingState = JSON.parse(localStorage.getItem('jarvis_onboarding_state') || '{"email":"","whatsapp":"","company":"","permissionsApproved":false}');
     let waAutoReplyEnabled = JSON.parse(localStorage.getItem('jarvis_wa_auto_enabled') || 'true');
-    let waBridgeUrl = localStorage.getItem('jarvis_wa_bridge_url') || '';
-
-    waBridgeInput.value = waBridgeUrl;
 
     function renderWaToggleUI() {
       localStorage.setItem('jarvis_wa_auto_enabled', JSON.stringify(Boolean(waAutoReplyEnabled)));
@@ -526,7 +516,6 @@
 
     function updateRulesBadge() {
       localStorage.setItem('jarvis_learned_rules', JSON.stringify(learnedRules));
-      localStorage.setItem('jarvis_onboarding_state', JSON.stringify(onboardingState));
       rulesCountEl.textContent = learnedRules.length + (learnedRules.length === 1 ? ' regola' : ' regole');
     }
     updateRulesBadge();
@@ -559,7 +548,7 @@
       div.className = 'msg action';
       const meta = document.createElement('div');
       meta.className = 'meta';
-      meta.textContent = 'COLLEGAMENTO WHATSAPP // QR CODE';
+      meta.textContent = 'WHATSAPP // QR CODE';
       const info = document.createElement('div');
       info.textContent = statusLabel;
       div.appendChild(meta);
@@ -584,30 +573,25 @@
     }
 
     async function triggerWhatsAppQr() {
-      const targetUrl = (waBridgeInput.value || waBridgeUrl || '').trim();
-      if (!targetUrl) {
-        appendMessage('action', 'Inserisci l’URL del server WhatsApp QR (es. https://.../qr) nel campo apposito e clicca "Salva URL".');
+      const cleanBase = String(WA_SERVER_BASE_URL || '').replace(/\/+$/, '');
+      if (!cleanBase || cleanBase.includes('INSERISCI_QUI')) {
+        appendMessage('action', 'Crea prima il Web Service WhatsApp su Render e inserisci il suo URL in WA_SERVER_BASE_URL.');
         return;
       }
 
-      setState('THINKING', 'Recupero QR WhatsApp...');
+      setState('THINKING', 'Caricamento QR...');
       try {
-        const res = await fetch(targetUrl, { cache: 'no-store' });
-        const contentType = res.headers.get('content-type') || '';
-        if (contentType.includes('application/json')) {
-          const data = await res.json();
-          if (data.connected || data.status === 'CONNECTED' || data.status === 'READY') {
-            appendMessage('action', 'WhatsApp collegato' + (data.phone ? ' (' + data.phone + ')' : '') + '. Risposte automatiche: ' + (waAutoReplyEnabled ? 'ATTIVE' : 'DISATTIVATE') + '.');
-          } else if (data.qr) {
-            appendQrCard(data.qr, 'QR Code WhatsApp pronto per la scansione.');
-          } else {
-            appendMessage('action', 'QR non ancora generato dal server (' + (data.status || 'in attesa') + '). Riprova tra qualche secondo.');
-          }
+        const res = await fetch(cleanBase + '/qr', { cache: 'no-store' });
+        const data = await res.json();
+        if (data && (data.connected || data.status === 'CONNECTED' || data.status === 'READY')) {
+          appendMessage('action', 'WhatsApp collegato' + (data.phone ? ' (' + data.phone + ')' : '') + '.');
+        } else if (data && data.qr) {
+          appendQrCard(data.qr, 'Scansiona il QR code per collegare il numero WhatsApp.');
         } else {
-          appendQrCard(targetUrl, 'Endpoint QR collegato: ' + targetUrl);
+          appendMessage('action', 'QR in generazione, riprova tra pochi secondi.');
         }
       } catch (err) {
-        appendMessage('action', 'Errore bridge WhatsApp: ' + err.message);
+        appendMessage('action', 'Servizio WhatsApp non raggiungibile al momento.');
       }
       setState('IDLE', 'Pronto');
     }
@@ -625,24 +609,15 @@
 
       if (announceInChat) {
         const msg = waAutoReplyEnabled
-          ? 'Risposte automatiche WhatsApp ATTIVATE.'
-          : 'Risposte automatiche WhatsApp DISATTIVATE.';
+          ? 'Risposte automatiche WhatsApp attive.'
+          : 'Risposte automatiche WhatsApp disattivate.';
         appendMessage('jarvis', msg);
         speakText(msg);
       }
     }
 
     waQrBtn.addEventListener('click', triggerWhatsAppQr);
-
-    waAutoToggleBtn.addEventListener('click', () => {
-      setWhatsAppAutoReply(!waAutoReplyEnabled, true);
-    });
-
-    waBridgeSaveBtn.addEventListener('click', () => {
-      waBridgeUrl = waBridgeInput.value.trim();
-      localStorage.setItem('jarvis_wa_bridge_url', waBridgeUrl);
-      appendMessage('action', waBridgeUrl ? ('URL Bridge WhatsApp salvato: ' + waBridgeUrl) : 'URL Bridge WhatsApp svuotato.');
-    });
+    waAutoToggleBtn.addEventListener('click', () => setWhatsAppAutoReply(!waAutoReplyEnabled, true));
 
     function appendRadioList(title, stations, autoplayFirst) {
       const div = document.createElement('div');
@@ -816,9 +791,6 @@
     });
 
     async function callBackend(payload) {
-      if (!API_URL || API_URL.includes('INSERISCI_QUI')) {
-        throw new Error('Inserisci il tuo URL /exec in API_URL dentro index.html');
-      }
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -831,10 +803,6 @@
     function processServerActions(res) {
       if (Array.isArray(res.learnedRules)) {
         learnedRules = res.learnedRules;
-        updateRulesBadge();
-      }
-      if (res.onboarding && typeof res.onboarding === 'object') {
-        onboardingState = res.onboarding;
         updateRulesBadge();
       }
       if (typeof res.whatsappAutoReplyEnabled === 'boolean') {
@@ -857,29 +825,21 @@
           stopRadioStation();
         } else if (act.type === 'calendar_add') {
           if (act.ok) {
-            appendMessage('action', 'Calendario aggiornato: "' + act.detail.title + '" (' + act.detail.start + ').');
+            appendMessage('action', 'Calendario aggiornato: "' + act.detail.title + '".');
           } else {
-            appendMessage('action', 'Errore calendario: esegui autorizzaPermessiGoogle() in Apps Script e crea una nuova versione.');
+            appendMessage('action', 'Autorizza i permessi Google in Apps Script e crea una nuova versione.');
           }
         } else if (act.type === 'send_email') {
           if (act.ok) {
-            appendMessage('action', 'Email inviata a ' + act.detail.to + ' ("' + act.detail.subject + '").');
+            appendMessage('action', 'Email inviata a ' + act.detail.to + '.');
           } else {
-            appendMessage('action', 'Errore invio email: ' + (act.error || 'errore'));
+            appendMessage('action', 'Errore invio email.');
           }
-        } else if (act.type === 'missing_address') {
-          appendMessage('action', 'Indirizzo email mancante per l’invio.');
         } else if (act.type === 'email_auto_reply') {
           if (act.ok) {
-            appendMessage('action', 'Email automatiche inviate: ' + act.detail.processedCount + '.');
+            appendMessage('action', 'Risposte email inviate: ' + act.detail.processedCount + '.');
           } else {
-            appendMessage('action', 'Errore email automatiche: ' + (act.error || 'errore'));
-          }
-        } else if (act.type === 'whatsapp_send') {
-          if (act.ok) {
-            appendMessage('action', 'Messaggio WhatsApp inviato via webhook.');
-          } else {
-            appendMessage('action', 'WhatsApp non inviato: ' + (act.error || 'webhook non configurato'));
+            appendMessage('action', 'Errore risposte email.');
           }
         }
       });
@@ -898,7 +858,7 @@
         return;
       }
       if (lower.includes('qr') && lower.includes('whatsapp')) {
-        appendMessage('jarvis', 'Mostro il QR code per collegare WhatsApp.');
+        appendMessage('jarvis', 'Ecco il QR code per collegare WhatsApp.');
         await triggerWhatsAppQr();
         return;
       }
@@ -1028,9 +988,9 @@
       try {
         const res = await callBackend({ action: 'email_auto_reply', rules: learnedRules.join(' | ') });
         if (!res || !res.ok) {
-          appendMessage('action', 'Errore email: ' + (res && res.error ? res.error : 'errore'));
+          appendMessage('action', 'Errore email.');
         } else {
-          appendMessage('action', 'Risposte automatiche email inviate: ' + res.processedCount + '.');
+          appendMessage('action', 'Risposte email inviate: ' + res.processedCount + '.');
         }
       } catch (err) {
         appendMessage('action', 'Errore email: ' + err.message);
@@ -1044,12 +1004,11 @@
       teachInput.value = '';
       if (!learnedRules.includes(rule)) learnedRules.push(rule);
       updateRulesBadge();
-      appendMessage('action', 'Nuova regola memorizzata: "' + rule + '".');
+      appendMessage('action', 'Regola salvata.');
       try {
         const res = await callBackend({ action: 'save_learned_rule', rule: rule });
         if (res && Array.isArray(res.rules)) {
           learnedRules = res.rules;
-          if (res.onboarding) onboardingState = res.onboarding;
           updateRulesBadge();
         }
       } catch (e) {}
