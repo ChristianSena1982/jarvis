@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JARVIS 3D // Local Voice</title>
+  <title>JARVIS 3D // Voice &amp; WhatsApp Auto-Reply</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
       --bg: #07080c;
-      --panel: rgba(14, 17, 26, 0.78);
+      --panel: rgba(14, 17, 26, 0.8);
       --border: rgba(212, 175, 55, 0.3);
       --gold: #d4af37;
       --gold-soft: rgba(212, 175, 55, 0.16);
@@ -16,9 +16,14 @@
       --muted: #9aa3b8;
       --user-bubble: rgba(212, 175, 55, 0.16);
       --jarvis-bubble: rgba(255, 255, 255, 0.06);
+      --wa-bubble: rgba(82, 214, 129, 0.14);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
     body {
       background: radial-gradient(circle at 50% 35%, #141826 0%, var(--bg) 70%);
@@ -30,7 +35,11 @@
       flex-direction: column;
     }
 
-    #canvas-container { position: fixed; inset: 0; z-index: 1; }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
 
     .hud {
       position: relative;
@@ -43,7 +52,9 @@
       pointer-events: none;
     }
 
-    .hud > * { pointer-events: auto; }
+    .hud > * {
+      pointer-events: auto;
+    }
 
     header {
       display: flex;
@@ -59,6 +70,9 @@
     }
 
     .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
       font-weight: 700;
       letter-spacing: 0.14em;
       font-size: 0.92rem;
@@ -86,7 +100,7 @@
     }
 
     .center-spacer {
-      min-height: 100px;
+      min-height: 70px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -108,17 +122,22 @@
       transition: opacity 0.2s ease;
     }
 
-    .live-interim.visible { opacity: 1; }
+    .live-interim.visible {
+      opacity: 1;
+    }
 
     .bottom-dock {
       display: grid;
-      grid-template-columns: 1.4fr 1fr;
+      grid-template-columns: 1.25fr 1fr;
       gap: 14px;
-      max-height: 45vh;
+      max-height: 52vh;
     }
 
-    @media (max-width: 860px) {
-      .bottom-dock { grid-template-columns: 1fr; max-height: 55vh; }
+    @media (max-width: 900px) {
+      .bottom-dock {
+        grid-template-columns: 1fr;
+        max-height: 62vh;
+      }
     }
 
     .transcript-box, .controls-panel {
@@ -129,20 +148,27 @@
       padding: 14px;
       display: flex;
       flex-direction: column;
+      overflow-y: auto;
     }
 
-    .transcript-box { min-height: 190px; }
-    .controls-panel { padding: 16px; justify-content: space-between; gap: 12px; }
+    .transcript-box {
+      min-height: 190px;
+    }
+
+    .controls-panel {
+      padding: 14px;
+      gap: 12px;
+    }
 
     .box-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       text-transform: uppercase;
       letter-spacing: 0.1em;
       color: var(--muted);
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .messages {
@@ -157,7 +183,7 @@
     .msg {
       padding: 10px 13px;
       border-radius: 12px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       line-height: 1.45;
       border: 1px solid rgba(255, 255, 255, 0.06);
       white-space: pre-wrap;
@@ -176,6 +202,12 @@
       max-width: 92%;
     }
 
+    .msg.whatsapp {
+      background: var(--wa-bubble);
+      border-color: rgba(82, 214, 129, 0.35);
+      align-self: stretch;
+    }
+
     .msg .meta {
       font-size: 0.7rem;
       color: var(--gold);
@@ -184,20 +216,35 @@
       letter-spacing: 0.06em;
     }
 
-    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .msg.whatsapp .meta {
+      color: #6ce59b;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
 
     button {
       cursor: pointer;
       border: 1px solid var(--border);
       background: var(--gold-soft);
       color: var(--text);
-      padding: 10px 14px;
-      border-radius: 12px;
+      padding: 9px 12px;
+      border-radius: 11px;
       font-weight: 600;
-      font-size: 0.86rem;
+      font-size: 0.83rem;
+      transition: transform 0.12s ease, background 0.2s ease;
     }
 
-    button:hover { background: rgba(212, 175, 55, 0.28); }
+    button:hover {
+      background: rgba(212, 175, 55, 0.28);
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
 
     button.primary {
       background: var(--gold);
@@ -212,17 +259,47 @@
       color: #fff;
     }
 
-    .text-fallback { display: flex; gap: 8px; }
+    .text-fallback, .wa-row {
+      display: flex;
+      gap: 8px;
+    }
 
-    input[type="text"] {
+    input[type="text"], textarea {
       flex: 1;
       background: rgba(0, 0, 0, 0.4);
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 10px;
-      padding: 10px 12px;
+      padding: 9px 11px;
       color: var(--text);
-      font-size: 0.9rem;
+      font-size: 0.86rem;
       outline: none;
+      font-family: inherit;
+    }
+
+    textarea {
+      resize: none;
+      min-height: 52px;
+    }
+
+    input[type="text"]:focus, textarea:focus {
+      border-color: var(--gold);
+    }
+
+    .wa-card {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: #6ce59b;
+      cursor: pointer;
     }
   </style>
 </head>
@@ -231,7 +308,9 @@
 
   <div class="hud">
     <header>
-      <div class="brand"><span>J.A.R.V.I.S // 3D CORE</span></div>
+      <div class="brand">
+        <span>J.A.R.V.I.S // 3D CORE</span>
+      </div>
       <div class="status-pill">
         <span class="dot"></span>
         <span id="status-text">Pronto</span>
@@ -245,7 +324,7 @@
     <div class="bottom-dock">
       <div class="transcript-box">
         <div class="box-header">
-          <span>Trascrizione Live</span>
+          <span>Trascrizione &amp; Attività</span>
           <button id="clear-btn" style="padding: 4px 10px; font-size: 0.72rem;">Pulisci</button>
         </div>
         <div class="messages" id="messages"></div>
@@ -253,31 +332,44 @@
 
       <div class="controls-panel">
         <div>
-          <div class="box-header"><span>Controllo Vocale &amp; Testo</span></div>
-          <p style="font-size: 0.82rem; color: var(--muted); line-height: 1.4;">
-            Clicca <strong>Avvia Microfono</strong>, parla, poi clicca <strong>Invia Voce</strong>.
-          </p>
-        </div>
-
-        <div class="btn-row">
-          <button id="mic-btn" class="primary">Avvia Microfono</button>
-          <button id="test-tts-btn">Test Voce</button>
-          <button id="stop-tts-btn">Zittisci</button>
+          <div class="box-header">
+            <span>Controllo Vocale &amp; Testo</span>
+          </div>
+          <div class="btn-row">
+            <button id="mic-btn" class="primary">Avvia Microfono</button>
+            <button id="test-tts-btn">Test Voce</button>
+            <button id="stop-tts-btn">Zittisci</button>
+          </div>
         </div>
 
         <form class="text-fallback" id="text-form">
-          <input type="text" id="text-input" placeholder="Scrivi un comando se preferisci..." autocomplete="off" />
+          <input type="text" id="text-input" placeholder="Scrivi un comando a JARVIS..." autocomplete="off" />
           <button type="submit">Invia</button>
         </form>
+
+        <div class="wa-card">
+          <div class="box-header" style="margin-bottom: 2px;">
+            <span>WhatsApp Risposte Automatiche</span>
+            <label class="toggle-label">
+              <input type="checkbox" id="wa-auto-toggle" checked />
+              Attive
+            </label>
+          </div>
+          <textarea id="wa-rules" placeholder="Regole risposta automatica (es. Rispondi in modo cortese, indica che siamo operativi e chiedi nome e richiesta)..."></textarea>
+          <div class="wa-row">
+            <input type="text" id="wa-test-msg" placeholder="Simula messaggio WhatsApp in arrivo..." autocomplete="off" />
+            <button type="button" id="wa-test-btn">Test WA</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
-    // Inserisci qui il tuo URL /exec del deployment Apps Script
+    // Inserisci qui il tuo URL /exec del deployment Google Apps Script
     const API_URL = 'https://script.google.com/macros/s/AKfycbyk_O-3kWrYS7zeA8F25JxQLGg66F2IpH7g7hZevVqpu876cKrT8aqpCs3l75VlJMbn/exec';
 
-    // --- 1. SCENA 3D ---
+    // --- 1. SCENA 3D CON THREE.JS ---
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
     camera.position.z = 5.5;
@@ -290,7 +382,12 @@
     const coreGroup = new THREE.Group();
     scene.add(coreGroup);
 
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xd4af37, wireframe: true, transparent: true, opacity: 0.75 });
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0xd4af37,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.75
+    });
     const coreMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.35, 2), coreMat);
     coreGroup.add(coreMesh);
 
@@ -380,6 +477,10 @@
     const clearBtn = document.getElementById('clear-btn');
     const textForm = document.getElementById('text-form');
     const textInput = document.getElementById('text-input');
+    const waAutoToggle = document.getElementById('wa-auto-toggle');
+    const waRulesInput = document.getElementById('wa-rules');
+    const waTestMsgInput = document.getElementById('wa-test-msg');
+    const waTestBtn = document.getElementById('wa-test-btn');
     const conversationHistory = [];
 
     function setState(newState, label) {
@@ -388,12 +489,14 @@
     }
 
     function appendMessage(role, text) {
-      conversationHistory.push({ role, text });
+      if (role === 'user' || role === 'jarvis') {
+        conversationHistory.push({ role, text });
+      }
       const div = document.createElement('div');
       div.className = 'msg ' + role;
       const meta = document.createElement('div');
       meta.className = 'meta';
-      meta.textContent = role === 'user' ? 'TU' : 'JARVIS';
+      meta.textContent = role === 'user' ? 'TU' : (role === 'whatsapp' ? 'WHATSAPP AUTO' : 'JARVIS');
       const body = document.createElement('div');
       body.textContent = text;
       div.appendChild(meta);
@@ -415,25 +518,48 @@
     // --- 3. SINTESI VOCALE ---
     let isSpeaking = false;
 
+    function pickItalianVoice() {
+      const voices = ('speechSynthesis' in window && window.speechSynthesis.getVoices()) || [];
+      if (!voices.length) return null;
+      return (
+        voices.find(v => v.lang && v.lang.toLowerCase() === 'it-it') ||
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('it')) ||
+        null
+      );
+    }
+
     function speakText(text) {
       if (!text || !('speechSynthesis' in window)) return;
       try { window.speechSynthesis.cancel(); } catch (e) {}
+
       const clean = String(text).replace(/[*#_`~]/g, '').trim();
       const utterance = new SpeechSynthesisUtterance(clean);
       utterance.lang = 'it-IT';
       utterance.rate = 1.02;
       utterance.pitch = 0.96;
-      const voices = window.speechSynthesis.getVoices() || [];
-      const itVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('it'));
+
+      const itVoice = pickItalianVoice();
       if (itVoice) utterance.voice = itVoice;
-      utterance.onstart = () => { isSpeaking = true; setState('SPEAKING', 'JARVIS sta parlando'); };
-      utterance.onend = utterance.onerror = () => { isSpeaking = false; setState('IDLE', 'Pronto'); };
+
+      utterance.onstart = () => {
+        isSpeaking = true;
+        setState('SPEAKING', 'JARVIS sta parlando');
+      };
+
+      utterance.onend = utterance.onerror = () => {
+        isSpeaking = false;
+        setState('IDLE', 'Pronto');
+      };
+
       setTimeout(() => {
         try { window.speechSynthesis.speak(utterance); } catch (e) {}
       }, 60);
     }
 
-    testTtsBtn.addEventListener('click', () => speakText('Sistemi vocali attivi. Dimmi pure.'));
+    testTtsBtn.addEventListener('click', () => {
+      speakText('Sistemi vocali e modulo WhatsApp attivi.');
+    });
+
     stopTtsBtn.addEventListener('click', () => {
       if ('speechSynthesis' in window) {
         try { window.speechSynthesis.cancel(); } catch (e) {}
@@ -442,7 +568,7 @@
       setState('IDLE', 'Pronto');
     });
 
-    // --- 4. BACKEND ---
+    // --- 4. CHIAMATA BACKEND APPS SCRIPT ---
     async function callBackend(payload) {
       if (!API_URL || API_URL.includes('INSERISCI_QUI')) {
         throw new Error('Inserisci il tuo URL /exec in API_URL dentro index.html');
@@ -456,7 +582,7 @@
       return await res.json();
     }
 
-    // --- 5. MICROFONO + TRASCRIZIONE ---
+    // --- 5. MICROFONO + TRASCRIZIONE GROQ WHISPER ---
     let mediaRecorder = null;
     let audioChunks = [];
     let isRecording = false;
@@ -476,6 +602,10 @@
 
       if (!isRecording) {
         try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('getUserMedia non disponibile in questo contesto.');
+          }
+
           activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
           const options = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
             ? { mimeType: 'audio/webm;codecs=opus' }
@@ -568,6 +698,42 @@
         setState('IDLE', 'Errore');
       }
     }
+
+    waTestBtn.addEventListener('click', async () => {
+      const incoming = waTestMsgInput.value.trim();
+      if (!incoming) return;
+      waTestMsgInput.value = '';
+      setState('THINKING', 'Elaborazione WhatsApp...');
+
+      try {
+        const res = await callBackend({
+          action: 'whatsapp_inbound',
+          phone: '+390000000000',
+          contactName: 'Cliente Test',
+          message: incoming,
+          autoReplyEnabled: waAutoToggle.checked,
+          rules: waRulesInput.value.trim()
+        });
+        if (!res || !res.ok) {
+          appendMessage('whatsapp', 'Errore WhatsApp: ' + (res && res.error ? res.error : 'sconosciuto'));
+          setState('IDLE', 'Errore');
+          return;
+        }
+        if (!res.autoReplyEnabled) {
+          appendMessage('whatsapp', 'Ricevuto: "' + incoming + '" — Risposta automatica disattivata.');
+          setState('IDLE', 'Pronto');
+          return;
+        }
+        const statusInfo = res.dispatchedToWebhook
+          ? ' (Inviata al webhook)'
+          : ' (Pronta / nessun webhook di invio configurato)';
+        appendMessage('whatsapp', 'In arrivo: "' + incoming + '"\nRisposta automatica' + statusInfo + ': ' + res.reply);
+        setState('IDLE', 'Pronto');
+      } catch (err) {
+        appendMessage('whatsapp', 'Errore comunicazione WhatsApp: ' + err.message);
+        setState('IDLE', 'Errore');
+      }
+    });
 
     textForm.addEventListener('submit', (e) => {
       e.preventDefault();
