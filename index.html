@@ -31,17 +31,69 @@
       flex-direction: column;
     }
 
+    /* Gate PIN iniziale: blocca la vista operativa finché non sbloccato */
+    #pin-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 30%, #171d2e 0%, #06070b 75%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #pin-gate.hidden {
+      display: none;
+    }
+
+    .pin-card {
+      width: 100%;
+      max-width: 390px;
+      background: rgba(14, 17, 26, 0.94);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .pin-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--gold);
+    }
+
+    .pin-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .pin-error {
+      min-height: 18px;
+      font-size: 0.8rem;
+      color: #ff9c8a;
+    }
+
     #canvas-container { position: fixed; inset: 0; z-index: 1; }
 
     .hud {
       position: relative;
       z-index: 2;
       height: 100vh;
-      display: grid;
+      display: none;
       grid-template-rows: auto 1fr auto;
       padding: 16px;
       gap: 12px;
       pointer-events: none;
+    }
+
+    .hud.unlocked {
+      display: grid;
     }
 
     .hud > * { pointer-events: auto; }
@@ -55,6 +107,13 @@
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 10px 16px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
       gap: 10px;
       flex-wrap: wrap;
     }
@@ -278,7 +337,7 @@
       color: #ffb8ac;
     }
 
-    input[type="text"] {
+    input[type="text"], input[type="password"] {
       flex: 1;
       background: rgba(0, 0, 0, 0.42);
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -289,7 +348,7 @@
       outline: none;
     }
 
-    input[type="text"]:focus { border-color: var(--gold); }
+    input[type="text"]:focus, input[type="password"]:focus { border-color: var(--gold); }
 
     .sub-block {
       border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -313,15 +372,35 @@
   </style>
 </head>
 <body>
+  <!-- Schermata di blocco PIN mostrata prima della dashboard -->
+  <div id="pin-gate">
+    <form id="pin-form" class="pin-card">
+      <div class="pin-title">J.A.R.V.I.S // ACCESSO RISERVATO</div>
+      <p class="pin-sub">Inserisci il PIN di sicurezza per sbloccare il Core Operativo.</p>
+      <input
+        type="password"
+        id="pin-input"
+        placeholder="Inserisci PIN"
+        autocomplete="current-password"
+        required
+      />
+      <div id="pin-error" class="pin-error"></div>
+      <button type="submit" class="primary">Sblocca</button>
+    </form>
+  </div>
+
   <div id="canvas-container"></div>
   <audio id="radio-player" crossorigin="anonymous"></audio>
 
-  <div class="hud">
+  <div class="hud" id="hud">
     <header>
       <div class="brand">J.A.R.V.I.S // CORE OPERATIVO</div>
-      <div class="status-pill">
-        <span class="dot"></span>
-        <span id="status-text">Pronto</span>
+      <div class="header-right">
+        <button type="button" id="lock-btn" style="padding: 5px 10px; font-size: 0.74rem;">Blocca PIN</button>
+        <div class="status-pill">
+          <span class="dot"></span>
+          <span id="status-text">Pronto</span>
+        </div>
       </div>
     </header>
 
@@ -377,6 +456,7 @@
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbyk_O-3kWrYS7zeA8F25JxQLGg66F2IpH7g7hZevVqpu876cKrT8aqpCs3l75VlJMbn/exec';
     const WA_SERVER_BASE_URL = 'https://jarvisss-6y3m.onrender.com';
+    const PIN_STORAGE_KEY = 'jarvis_auth_pin_session';
 
     const RADIO_STREAMS = {
       lofi: 'https://streams.fluxfm.de/Chillhop/mp3-128/streams.fluxfm.de/',
@@ -384,6 +464,79 @@
       rock: 'https://streams.fluxfm.de/rock/mp3-128/streams.fluxfm.de/',
       chill: 'https://streams.fluxfm.de/Ambient/mp3-128/streams.fluxfm.de/'
     };
+
+    const pinGateEl = document.getElementById('pin-gate');
+    const pinFormEl = document.getElementById('pin-form');
+    const pinInputEl = document.getElementById('pin-input');
+    const pinErrorEl = document.getElementById('pin-error');
+    const hudEl = document.getElementById('hud');
+    const lockBtnEl = document.getElementById('lock-btn');
+
+    let currentAuthPin = (sessionStorage.getItem(PIN_STORAGE_KEY) || '').trim();
+
+    function lockDashboard(msg = '') {
+      currentAuthPin = '';
+      sessionStorage.removeItem(PIN_STORAGE_KEY);
+      hudEl.classList.remove('unlocked');
+      pinGateEl.classList.remove('hidden');
+      pinErrorEl.textContent = msg;
+      pinInputEl.value = '';
+      setTimeout(() => pinInputEl.focus(), 50);
+    }
+
+    function unlockDashboard(pin) {
+      currentAuthPin = String(pin || '').trim();
+      sessionStorage.setItem(PIN_STORAGE_KEY, currentAuthPin);
+      pinErrorEl.textContent = '';
+      pinGateEl.classList.add('hidden');
+      hudEl.classList.add('unlocked');
+    }
+
+    async function verifyPin(pin) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'verify_auth', authKey: pin })
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    }
+
+    pinFormEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const candidate = pinInputEl.value.trim();
+      if (!candidate) return;
+      pinErrorEl.textContent = 'Verifica in corso...';
+      try {
+        const data = await verifyPin(candidate);
+        if (data && data.ok) {
+          unlockDashboard(candidate);
+        } else {
+          pinErrorEl.textContent = (data && data.error) || 'PIN non valido.';
+        }
+      } catch (err) {
+        pinErrorEl.textContent = 'Errore di rete: ' + err.message;
+      }
+    });
+
+    lockBtnEl.addEventListener('click', () => lockDashboard('Sessione bloccata.'));
+
+    (async function initPinGate() {
+      if (!currentAuthPin) {
+        lockDashboard('');
+        return;
+      }
+      try {
+        const data = await verifyPin(currentAuthPin);
+        if (data && data.ok) {
+          unlockDashboard(currentAuthPin);
+        } else {
+          lockDashboard('PIN non valido o scaduto.');
+        }
+      } catch (_) {
+        lockDashboard('');
+      }
+    })();
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -794,15 +947,26 @@
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({
+          ...payload,
+          authKey: payload.authKey || currentAuthPin
+        })
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      return await res.json();
+      const data = await res.json();
+      if (data && !data.ok && data.code === 'UNAUTHORIZED') {
+        lockDashboard('PIN non valido o scaduto.');
+      }
+      return data;
     }
 
     function processServerActions(res) {
       if (Array.isArray(res.learnedRules)) {
         learnedRules = res.learnedRules;
+        updateRulesBadge();
+      }
+      if (Array.isArray(res.rules)) {
+        learnedRules = res.rules;
         updateRulesBadge();
       }
       if (typeof res.whatsappAutoReplyEnabled === 'boolean') {
@@ -945,87 +1109,85 @@
               return;
             }
             setState('THINKING', 'Trascrizione...');
-            setInterim('Trascrizione in corso...');
             try {
-              const base64 = await blobToBase64(blob);
-              const data = await callBackend({ action: 'transcribe', base64Audio: base64, mimeType });
+              const base64Audio = await blobToBase64(blob);
+              const tr = await callBackend({ action: 'transcribe', base64Audio, mimeType });
               setInterim('');
-              if (!data || !data.ok || !data.text) {
-                appendMessage('jarvis', data && data.error ? data.error : 'Nessuna parola rilevata.');
+              if (tr && tr.ok && tr.text) {
+                await sendToJarvis(tr.text);
+              } else {
+                appendMessage('action', 'Trascrizione non riuscita: ' + (tr && tr.error ? tr.error : 'errore'));
                 setState('IDLE', 'Pronto');
-                return;
               }
-              await sendToJarvis(data.text);
             } catch (err) {
               setInterim('');
-              appendMessage('jarvis', 'Errore trascrizione: ' + err.message);
-              setState('IDLE', 'Errore');
+              appendMessage('action', 'Errore audio: ' + err.message);
+              setState('IDLE', 'Pronto');
             }
           };
           mediaRecorder.start();
           isRecording = true;
-          micBtn.textContent = 'Invia Voce';
+          micBtn.textContent = 'Ferma Microfono';
           micBtn.classList.add('active');
           setState('LISTENING', 'In ascolto...');
-          setInterim('Parla ora, poi clicca "Invia Voce".');
+          setInterim('Registrazione in corso...');
         } catch (err) {
-          setInterim('');
-          setState('IDLE', 'Errore mic');
-          appendMessage('jarvis', 'Errore microfono: ' + (err.message || err.name));
+          appendMessage('action', 'Microfono non disponibile: ' + err.message);
         }
       } else {
         isRecording = false;
         micBtn.textContent = 'Avvia Microfono';
         micBtn.classList.remove('active');
-        try {
-          if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-        } catch (e) {}
+        try { mediaRecorder.stop(); } catch (e) {}
       }
     });
 
     mailAutoBtn.addEventListener('click', async () => {
-      setState('THINKING', 'Controllo email...');
+      setState('THINKING', 'Auto-Email...');
       try {
-        const res = await callBackend({ action: 'email_auto_reply', rules: learnedRules.join(' | ') });
-        if (!res || !res.ok) {
-          appendMessage('action', 'Errore email.');
+        const res = await callBackend({ action: 'email_auto_reply', maxThreads: 5 });
+        if (res && res.ok) {
+          appendMessage('action', 'Auto-Email completato. Risposte inviate: ' + (res.processedCount || 0));
         } else {
-          appendMessage('action', 'Risposte email inviate: ' + res.processedCount + '.');
+          appendMessage('action', 'Errore Auto-Email: ' + (res && res.error ? res.error : 'errore'));
         }
       } catch (err) {
-        appendMessage('action', 'Errore email: ' + err.message);
+        appendMessage('action', 'Errore Auto-Email: ' + err.message);
       }
       setState('IDLE', 'Pronto');
     });
 
     teachBtn.addEventListener('click', async () => {
-      const rule = teachInput.value.trim();
-      if (!rule) return;
+      const ruleText = teachInput.value.trim();
+      if (!ruleText) return;
       teachInput.value = '';
-      if (!learnedRules.includes(rule)) learnedRules.push(rule);
-      updateRulesBadge();
-      appendMessage('action', 'Regola salvata.');
+      if (learnedRules.indexOf(ruleText) === -1) {
+        learnedRules.push(ruleText);
+        updateRulesBadge();
+      }
       try {
-        const res = await callBackend({ action: 'save_learned_rule', rule: rule });
+        const res = await callBackend({ action: 'save_learned_rule', rule: ruleText });
         if (res && Array.isArray(res.rules)) {
           learnedRules = res.rules;
           updateRulesBadge();
         }
-      } catch (e) {}
+        appendMessage('action', 'Regola salvata: ' + ruleText);
+      } catch (err) {
+        appendMessage('action', 'Errore salvataggio regola: ' + err.message);
+      }
     });
 
-    textForm.addEventListener('submit', (e) => {
+    textForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const val = textInput.value.trim();
-      if (!val) return;
+      const txt = textInput.value.trim();
+      if (!txt) return;
       textInput.value = '';
-      sendToJarvis(val);
+      await sendToJarvis(txt);
     });
 
     clearBtn.addEventListener('click', () => {
       messagesEl.innerHTML = '';
       conversationHistory.length = 0;
-      setInterim('');
     });
   </script>
 </body>
