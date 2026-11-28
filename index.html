@@ -324,7 +324,7 @@
             <span id="rules-count">0 regole</span>
           </div>
           <div class="input-row">
-            <input type="text" id="teach-input" placeholder="Istruisci JARVIS (es. cerca sempre radio italiane)..." autocomplete="off" />
+            <input type="text" id="teach-input" placeholder="Istruisci JARVIS (es. email, whatsapp, azienda, permessi)..." autocomplete="off" />
             <button type="button" id="teach-btn">Memorizza</button>
           </div>
         </div>
@@ -333,7 +333,7 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbyk_O-3kWrYS7zeA8F25JxQLGg66F2IpH7g7hZevVqpu876cKrT8aqpCs3l75VlJMbn/exec';
+    const API_URL = 'AKfycbyk_O-3kWrYS7zeA8F25JxQLGg66F2IpH7g7hZevVqpu876cKrT8aqpCs3l75VlJMbn';
 
     const RADIO_STREAMS = {
       lofi: 'https://streams.fluxfm.de/Chillhop/mp3-128/streams.fluxfm.de/',
@@ -453,9 +453,11 @@
     const conversationHistory = [];
     let learnedRules = JSON.parse(localStorage.getItem('jarvis_learned_rules') || '[]');
     let savedStations = JSON.parse(localStorage.getItem('jarvis_saved_stations') || '[]');
+    let onboardingState = JSON.parse(localStorage.getItem('jarvis_onboarding_state') || '{"email":"","whatsapp":"","company":"","permissionsApproved":false}');
 
     function updateRulesBadge() {
       localStorage.setItem('jarvis_learned_rules', JSON.stringify(learnedRules));
+      localStorage.setItem('jarvis_onboarding_state', JSON.stringify(onboardingState));
       rulesCountEl.textContent = learnedRules.length + (learnedRules.length === 1 ? ' regola' : ' regole');
     }
     updateRulesBadge();
@@ -672,6 +674,10 @@
         learnedRules = res.learnedRules;
         updateRulesBadge();
       }
+      if (res.onboarding && typeof res.onboarding === 'object') {
+        onboardingState = res.onboarding;
+        updateRulesBadge();
+      }
       const actions = Array.isArray(res.actions) ? res.actions : [];
       actions.forEach((act) => {
         const p = act.payload || act;
@@ -685,7 +691,7 @@
           if (act.ok) {
             appendMessage('action', 'Calendario aggiornato: "' + act.detail.title + '" (' + act.detail.start + ').');
           } else {
-            appendMessage('action', 'Errore calendario: ' + (act.error || 'errore'));
+            appendMessage('action', 'Errore calendario: esegui autorizzaPermessiGoogle() in Apps Script e crea una nuova versione.');
           }
         } else if (act.type === 'send_email') {
           if (act.ok) {
@@ -693,6 +699,8 @@
           } else {
             appendMessage('action', 'Errore invio email: ' + (act.error || 'errore'));
           }
+        } else if (act.type === 'missing_address') {
+          appendMessage('action', 'Dati incompleti: prima email e WhatsApp, poi nome azienda, poi permessi.');
         } else if (act.type === 'email_auto_reply') {
           if (act.ok) {
             appendMessage('action', 'Email automatiche inviate: ' + act.detail.processedCount + '.');
@@ -859,6 +867,7 @@
         const res = await callBackend({ action: 'save_learned_rule', rule: rule });
         if (res && Array.isArray(res.rules)) {
           learnedRules = res.rules;
+          if (res.onboarding) onboardingState = res.onboarding;
           updateRulesBadge();
         }
       } catch (e) {}
