@@ -309,7 +309,7 @@
         </div>
 
         <form class="input-row" id="text-form">
-          <input type="text" id="text-input" placeholder="Es. cerca web radio italiane trap, aggiungi evento..." autocomplete="off" />
+          <input type="text" id="text-input" placeholder="Es. proviamo un po di musica trap ce l'hai?, aggiungi evento..." autocomplete="off" />
           <button type="submit">Esegui</button>
         </form>
 
@@ -342,7 +342,6 @@
       chill: 'https://streams.fluxfm.de/Ambient/mp3-128/streams.fluxfm.de/'
     };
 
-    // --- 1. SCENA 3D ---
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
     camera.position.z = 5.5;
@@ -435,7 +434,6 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // --- 2. UI, RADIO BROWSER API & AUTO-ISTRUZIONE ---
     const messagesEl = document.getElementById('messages');
     const interimEl = document.getElementById('interim-box');
     const statusTextEl = document.getElementById('status-text');
@@ -558,14 +556,14 @@
 
     stopRadioBtn.addEventListener('click', stopRadioStation);
 
-    async function searchItalianRadioStations(countrycode = 'IT', tag = 'trap', autoplay = false) {
+    async function searchItalianRadioStations(countrycode = 'IT', tag = 'trap', autoplay = true) {
       const cleanCountry = String(countrycode || 'IT').toUpperCase();
       const cleanTag = String(tag || 'trap').toLowerCase().trim();
 
       const queryUrls = [
         `https://de1.api.radio-browser.info/json/stations/search?countrycode=${encodeURIComponent(cleanCountry)}&tag=${encodeURIComponent(cleanTag)}&hidebroken=true&limit=8`,
         `https://de1.api.radio-browser.info/json/stations/search?countrycode=${encodeURIComponent(cleanCountry)}&tag=hip%20hop&hidebroken=true&limit=8`,
-        `https://de1.api.radio-browser.info/json/stations/search?countrycode=${encodeURIComponent(cleanCountry)}&tag=${encodeURIComponent(cleanTag)}&hidebroken=true&limit=8`
+        `https://de1.api.radio-browser.info/json/stations/search?countrycode=${encodeURIComponent(cleanCountry)}&tag=rap&hidebroken=true&limit=8`
       ];
 
       let found = [];
@@ -591,7 +589,8 @@
       }
 
       if (!found.length) {
-        appendMessage('action', `Nessuna radio trovata per "${cleanTag}" (${cleanCountry}).`);
+        appendMessage('action', `Nessuna radio trovata per "${cleanTag}" (${cleanCountry}). Avvio stream di backup.`);
+        playRadioStation(cleanTag, RADIO_STREAMS.lofi);
         return;
       }
 
@@ -600,7 +599,6 @@
       appendRadioList(`Stazioni (${cleanCountry}) per "${cleanTag}":`, found, autoplay);
     }
 
-    // --- 3. VOCE PIÙ NATURALE ---
     let isSpeaking = false;
     let cachedVoices = [];
 
@@ -656,7 +654,6 @@
       setState('IDLE', 'Pronto');
     });
 
-    // --- 4. BACKEND ---
     async function callBackend(payload) {
       if (!API_URL || API_URL.includes('INSERISCI_QUI')) {
         throw new Error('Inserisci il tuo URL /exec in API_URL dentro index.html');
@@ -716,14 +713,23 @@
       appendMessage('user', userText);
 
       const lower = userText.toLowerCase();
-      if ((lower.includes('radio') || lower.includes('web radio')) && (lower.includes('cerca') || lower.includes('lista') || lower.includes('trova'))) {
+      if (lower.includes('ferma radio') || lower.includes('stop radio')) {
+        stopRadioStation();
+        const msg = 'Radio fermata.';
+        appendMessage('jarvis', msg);
+        speakText(msg);
+        setState('IDLE', 'Pronto');
+        return;
+      }
+
+      if (lower.includes('musica') || lower.includes('radio') || lower.includes('web radio')) {
         const tagMatch = lower.match(/\b(trap|hip hop|rap|jazz|rock|chill|lofi|house|techno|pop|italiana|latina)\b/);
         const tag = tagMatch ? tagMatch[1] : 'trap';
-        const autoplay = lower.includes('avvia') || lower.includes('metti') || lower.includes('fai partire');
         setState('THINKING', 'Ricerca radio...');
-        appendMessage('jarvis', `Ecco le web radio italiane per "${tag}":`);
-        await searchItalianRadioStations('IT', tag, autoplay);
-        speakText(`Ho cercato le web radio italiane ${tag}.`);
+        const msg = `Avvio ricerca stazioni italiane ${tag}.`;
+        appendMessage('jarvis', msg);
+        await searchItalianRadioStations('IT', tag, true);
+        speakText(msg);
         setState('IDLE', 'Pronto');
         return;
       }
@@ -750,7 +756,6 @@
       }
     }
 
-    // --- 5. MICROFONO ---
     let mediaRecorder = null;
     let audioChunks = [];
     let isRecording = false;
