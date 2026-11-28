@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 const pino = require('pino');
 const {
   default: makeWASocket,
@@ -20,85 +21,134 @@ let sock = null;
 let latestQr = '';
 let connectionStatus = 'STARTING';
 let connectedPhone = '';
+let isStartingSocket = false;
 
-async function startWhatsApp() {
-  const { state, saveCreds } = await useMultiFileAuthState('./auth_info_baileys');
-  const { version } = await fetchLatestBaileysVersion();
+async function forwardToAppsScript(payload) {
+  if (!APPS_SCRIPT_EXEC_URL) {
+    console.error('APPS_SCRIPT_EXEC_URL non impostato nelle variabili d’ambiente.');
+    return null;
+  }
 
-  sock = makeWASocket({
-    version,
-    auth: state,
-    logger: pino({ level: 'silent' }),
-    printQRInTerminal: false,
-    browser: ['JARVIS Core', 'Chrome', '1.0.0']
-  });
-
-  sock.ev.on('creds.update', saveCreds);
-
-  sock.ev.on('connection.update', (update) => {
-    const { connection, lastDisconnect, qr } = update;
-    if (qr) {
-      latestQr = qr;
-      connectionStatus = 'QR_READY';
-    }
-    if (connection === 'open') {
-      latestQr = '';
-      connectionStatus = 'CONNECTED';
-      connectedPhone = (sock.user && sock.user.id) ? sock.user.id.split(':')[0] : '';
-    }
-    if (connection === 'close') {
-      connectionStatus = 'DISCONNECTED';
-      const statusCode = lastDisconnect?.error?.output?.statusCode;
-      const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
-      if (shouldReconnect) {
-        setTimeout(startWhatsApp, 2500);
-      } else {
-        connectionStatus = 'LOGGED_OUT';
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const resp = await fetch(APPS_SCRIPT_EXEC_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        redirect: 'follow'
+      });
+      const text = await resp.text();
+      return JSON.parse(text);
+    } catch (err) {
+      console.error(`Tentativo ${attempt} verso Apps Script fallito:`, err.message);
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
       }
     }
-  });
+  }
+  return null;
+}
 
-  sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify' || !Array.isArray(messages)) return;
+async function startWhatsApp() {
+  if (isStartingSocket) return;
+  isStartingSocket = true;
 
-    for (const msg of messages) {
-      if (!msg.message || msg.key.fromMe) continue;
-      const remoteJid = msg.key.remoteJid || '';
-      if (remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') continue;
+  try {
+    const { state, saveCreds } = await useMultiFileAuthState('./auth_info_baileys');
+    const { version } = await fetchLatestBaileysVersion();
 
-      const text = (
-        msg.message.conversation ||
-        msg.message.extendedTextMessage?.text ||
-        ''
-      ).trim();
-      if (!text) continue;
+    sock = makeWASocket({
+      version,
+      auth: state,
+      logger: pino({ level: 'silent' }),
+      printQRInTerminal: false,
+      browser: ['JARVIS Core', 'Chrome', '1.0.0']
+    });
 
-      const phone = remoteJid.replace(/@s\.whatsapp\.net$/, '');
-      const contactName = (msg.pushName || '').trim();
+    sock.ev.on('creds.update', saveCreds);
 
-      if (!APPS_SCRIPT_EXEC_URL) continue;
+    sock.ev.on('connection.update', (update) => {
+      const { connection, lastDisconnect, qr } = update;
 
-      try {
-        const resp = await fetch(APPS_SCRIPT_EXEC_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
+      if (qr) {
+        latestQr = qr;
+        connectionStatus = 'QR_READY';
+        console.log('Nuovo QR code WhatsApp generato.');
+      }
+
+      if (connection === 'open') {
+        latestQr = '';
+        connectionStatus = 'CONNECTED';
+        connectedPhone = (sock.user && sock.user.id) ? sock.user.id.split(':')[0] : '';
+        console.log('WhatsApp connesso:', connectedPhone || 'numero attivo');
+      }
+
+      if (connection === 'close') {
+        connectionStatus = 'DISCONNECTED';
+        const statusCode = lastDisconnect?.error?.output?.statusCode;
+        const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+        console.log('Connessione WhatsApp chiusa. Codice:', statusCode || 'sconosciuto', '| Riconnessione:', shouldReconnect);
+        if (shouldReconnect) {
+          setTimeout(() => {
+            isStartingSocket = false;
+            startWhatsApp();
+          }, 2500);
+        } else {
+          connectionStatus = 'LOGGED_OUT';
+        }
+      }
+    });
+
+    sock.ev.on('messages.upsert', async ({ messages, type }) => {
+      if (type !== 'notify' || !Array.isArray(messages)) return;
+
+      for (const msg of messages) {
+        try {
+          if (!msg.message || msg.key.fromMe) continue;
+          const remoteJid = msg.key.remoteJid || '';
+          if (remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') continue;
+
+          const text = (
+            msg.message.conversation ||
+            msg.message.extendedTextMessage?.text ||
+            msg.message.imageMessage?.caption ||
+            msg.message.videoMessage?.caption ||
+            ''
+          ).trim();
+          if (!text) continue;
+
+          const phone = remoteJid.replace(/@s\.whatsapp\.net$/, '');
+          const contactName = (msg.pushName || '').trim();
+          console.log(`Messaggio WA ricevuto da ${phone}: "${text}"`);
+
+          const data = await forwardToAppsScript({
             action: 'whatsapp_inbound',
             phone,
             contactName,
             message: text,
             source: 'baileys_bridge'
-          })
-        });
-        const data = await resp.json();
-        if (data && data.ok && data.autoReplyEnabled && data.reply && sock) {
-          await sock.sendMessage(remoteJid, { text: String(data.reply) });
+          });
+
+          console.log('Risposta Apps Script:', JSON.stringify(data));
+
+          if (data && data.ok && data.autoReplyEnabled && data.reply && sock) {
+            await sock.sendMessage(remoteJid, { text: String(data.reply) });
+            console.log(`Risposta inviata a ${phone}.`);
+          }
+        } catch (errMsg) {
+          console.error('Errore gestione messaggio in ingresso:', errMsg.message);
         }
-      } catch (err) {
-        console.error('Errore inoltro a Apps Script:', err.message);
       }
-    }
-  });
+    });
+  } catch (err) {
+    console.error('Errore avvio WhatsApp:', err.message);
+    setTimeout(() => {
+      isStartingSocket = false;
+      startWhatsApp();
+    }, 3000);
+  } finally {
+    isStartingSocket = false;
+  }
 }
 
 function checkAuth(req, res) {
@@ -111,6 +161,10 @@ function checkAuth(req, res) {
   return true;
 }
 
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 app.get('/qr', (req, res) => {
   if (!checkAuth(req, res)) return;
   res.json({
@@ -120,14 +174,6 @@ app.get('/qr', (req, res) => {
     phone: connectedPhone,
     qr: latestQr || ''
   });
-});
-
-const path = require('path');
-
-// ... dopo aver creato `const app = express();` e i tuoi middleware ...
-
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 app.get('/status', (req, res) => {
