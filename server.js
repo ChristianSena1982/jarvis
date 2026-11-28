@@ -22,6 +22,15 @@ let latestQr = '';
 let connectionStatus = 'STARTING';
 let connectedPhone = '';
 let isStartingSocket = false;
+let reconnectTimer = null;
+
+function scheduleReconnect(delayMs = 4000) {
+  if (reconnectTimer) return;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    startWhatsApp();
+  }, delayMs);
+}
 
 async function forwardToAppsScript(payload) {
   if (!APPS_SCRIPT_EXEC_URL) {
@@ -54,6 +63,14 @@ async function startWhatsApp() {
   isStartingSocket = true;
 
   try {
+    if (sock) {
+      try {
+        sock.ev.removeAllListeners();
+        sock.end(undefined);
+      } catch (e) {}
+      sock = null;
+    }
+
     const { state, saveCreds } = await useMultiFileAuthState('./auth_info_baileys');
     const { version } = await fetchLatestBaileysVersion();
 
@@ -62,7 +79,10 @@ async function startWhatsApp() {
       auth: state,
       logger: pino({ level: 'silent' }),
       printQRInTerminal: false,
-      browser: ['JARVIS Core', 'Chrome', '1.0.0']
+      browser: ['JARVIS Core', 'Chrome', '1.0.0'],
+      connectTimeoutMs: 60000,
+      defaultQueryTimeoutMs: 60000,
+      keepAliveIntervalMs: 25000
     });
 
     sock.ev.on('creds.update', saveCreds);
@@ -84,18 +104,20 @@ async function startWhatsApp() {
       }
 
       if (connection === 'close') {
-        connectionStatus = 'DISCONNECTED';
         const statusCode = lastDisconnect?.error?.output?.statusCode;
-        const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
-        console.log('Connessione WhatsApp chiusa. Codice:', statusCode || 'sconosciuto', '| Riconnessione:', shouldReconnect);
-        if (shouldReconnect) {
-          setTimeout(() => {
-            isStartingSocket = false;
-            startWhatsApp();
-          }, 2500);
-        } else {
+        const reason = lastDisconnect?.error?.message || 'chiusura socket';
+        console.log('Connessione WhatsApp chiusa. Codice:', statusCode || 'sconosciuto', '| Motivo:', reason);
+
+        if (statusCode === DisconnectReason.loggedOut || statusCode === 401) {
           connectionStatus = 'LOGGED_OUT';
+          connectedPhone = '';
+          latestQr = '';
+          console.log('Sessione disconnessa dal telefono. Rigenera il QR code.');
+          return;
         }
+
+        connectionStatus = 'DISCONNECTED';
+        scheduleReconnect(4000);
       }
     });
 
@@ -142,10 +164,7 @@ async function startWhatsApp() {
     });
   } catch (err) {
     console.error('Errore avvio WhatsApp:', err.message);
-    setTimeout(() => {
-      isStartingSocket = false;
-      startWhatsApp();
-    }, 3000);
+    scheduleReconnect(5000);
   } finally {
     isStartingSocket = false;
   }
