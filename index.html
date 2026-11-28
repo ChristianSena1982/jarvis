@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JARVIS 3D // Voice &amp; WhatsApp Auto-Reply</title>
+  <title>JARVIS 3D // Core Operativo</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
       --bg: #07080c;
-      --panel: rgba(14, 17, 26, 0.8);
+      --panel: rgba(14, 17, 26, 0.82);
       --border: rgba(212, 175, 55, 0.3);
       --gold: #d4af37;
       --gold-soft: rgba(212, 175, 55, 0.16);
@@ -16,14 +16,10 @@
       --muted: #9aa3b8;
       --user-bubble: rgba(212, 175, 55, 0.16);
       --jarvis-bubble: rgba(255, 255, 255, 0.06);
-      --wa-bubble: rgba(82, 214, 129, 0.14);
+      --act-bubble: rgba(122, 162, 247, 0.14);
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       background: radial-gradient(circle at 50% 35%, #141826 0%, var(--bg) 70%);
@@ -35,11 +31,7 @@
       flex-direction: column;
     }
 
-    #canvas-container {
-      position: fixed;
-      inset: 0;
-      z-index: 1;
-    }
+    #canvas-container { position: fixed; inset: 0; z-index: 1; }
 
     .hud {
       position: relative;
@@ -47,14 +39,12 @@
       height: 100vh;
       display: grid;
       grid-template-rows: auto 1fr auto;
-      padding: 18px;
-      gap: 14px;
+      padding: 16px;
+      gap: 12px;
       pointer-events: none;
     }
 
-    .hud > * {
-      pointer-events: auto;
-    }
+    .hud > * { pointer-events: auto; }
 
     header {
       display: flex;
@@ -64,18 +54,15 @@
       backdrop-filter: blur(14px);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 12px 18px;
+      padding: 10px 16px;
       gap: 10px;
       flex-wrap: wrap;
     }
 
     .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
       font-weight: 700;
       letter-spacing: 0.14em;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       color: var(--gold);
     }
 
@@ -100,7 +87,7 @@
     }
 
     .center-spacer {
-      min-height: 70px;
+      min-height: 52px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -111,33 +98,28 @@
     .live-interim {
       max-width: 720px;
       text-align: center;
-      font-size: 0.98rem;
+      font-size: 0.95rem;
       color: var(--gold);
       background: rgba(7, 8, 12, 0.78);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 8px 16px;
-      margin-bottom: 8px;
+      padding: 7px 14px;
+      margin-bottom: 6px;
       opacity: 0;
       transition: opacity 0.2s ease;
     }
 
-    .live-interim.visible {
-      opacity: 1;
-    }
+    .live-interim.visible { opacity: 1; }
 
     .bottom-dock {
       display: grid;
       grid-template-columns: 1.25fr 1fr;
-      gap: 14px;
-      max-height: 52vh;
+      gap: 12px;
+      max-height: 54vh;
     }
 
     @media (max-width: 900px) {
-      .bottom-dock {
-        grid-template-columns: 1fr;
-        max-height: 62vh;
-      }
+      .bottom-dock { grid-template-columns: 1fr; max-height: 64vh; }
     }
 
     .transcript-box, .controls-panel {
@@ -145,26 +127,19 @@
       backdrop-filter: blur(14px);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 14px;
+      padding: 13px;
       display: flex;
       flex-direction: column;
       overflow-y: auto;
     }
 
-    .transcript-box {
-      min-height: 190px;
-    }
-
-    .controls-panel {
-      padding: 14px;
-      gap: 12px;
-    }
+    .controls-panel { gap: 10px; }
 
     .box-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       text-transform: uppercase;
       letter-spacing: 0.1em;
       color: var(--muted);
@@ -176,15 +151,15 @@
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
       padding-right: 4px;
     }
 
     .msg {
-      padding: 10px 13px;
+      padding: 9px 12px;
       border-radius: 12px;
-      font-size: 0.88rem;
-      line-height: 1.45;
+      font-size: 0.87rem;
+      line-height: 1.42;
       border: 1px solid rgba(255, 255, 255, 0.06);
       white-space: pre-wrap;
     }
@@ -199,52 +174,40 @@
     .msg.jarvis {
       background: var(--jarvis-bubble);
       align-self: flex-start;
-      max-width: 92%;
+      max-width: 94%;
     }
 
-    .msg.whatsapp {
-      background: var(--wa-bubble);
-      border-color: rgba(82, 214, 129, 0.35);
+    .msg.action {
+      background: var(--act-bubble);
+      border-color: rgba(122, 162, 247, 0.35);
       align-self: stretch;
+      font-size: 0.82rem;
     }
 
     .msg .meta {
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       color: var(--gold);
-      margin-bottom: 3px;
-      font-weight: 600;
+      margin-bottom: 2px;
+      font-weight: 700;
       letter-spacing: 0.06em;
     }
 
-    .msg.whatsapp .meta {
-      color: #6ce59b;
-    }
+    .msg.action .meta { color: #9ab8ff; }
 
-    .btn-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .btn-row, .input-row { display: flex; gap: 8px; flex-wrap: wrap; }
 
     button {
       cursor: pointer;
       border: 1px solid var(--border);
       background: var(--gold-soft);
       color: var(--text);
-      padding: 9px 12px;
-      border-radius: 11px;
+      padding: 8px 12px;
+      border-radius: 10px;
       font-weight: 600;
-      font-size: 0.83rem;
-      transition: transform 0.12s ease, background 0.2s ease;
+      font-size: 0.82rem;
     }
 
-    button:hover {
-      background: rgba(212, 175, 55, 0.28);
-    }
-
-    button:active {
-      transform: scale(0.98);
-    }
+    button:hover { background: rgba(212, 175, 55, 0.28); }
 
     button.primary {
       background: var(--gold);
@@ -259,58 +222,47 @@
       color: #fff;
     }
 
-    .text-fallback, .wa-row {
-      display: flex;
-      gap: 8px;
-    }
-
-    input[type="text"], textarea {
+    input[type="text"] {
       flex: 1;
-      background: rgba(0, 0, 0, 0.4);
+      background: rgba(0, 0, 0, 0.42);
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 10px;
-      padding: 9px 11px;
+      padding: 8px 11px;
       color: var(--text);
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       outline: none;
-      font-family: inherit;
     }
 
-    textarea {
-      resize: none;
-      min-height: 52px;
-    }
+    input[type="text"]:focus { border-color: var(--gold); }
 
-    input[type="text"]:focus, textarea:focus {
-      border-color: var(--gold);
-    }
-
-    .wa-card {
+    .sub-block {
       border-top: 1px solid rgba(255, 255, 255, 0.08);
-      padding-top: 10px;
+      padding-top: 8px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
 
-    .toggle-label {
-      display: inline-flex;
+    .radio-bar {
+      display: flex;
       align-items: center;
-      gap: 6px;
+      justify-content: space-between;
+      gap: 8px;
       font-size: 0.78rem;
-      color: #6ce59b;
-      cursor: pointer;
+      color: var(--muted);
+      background: rgba(0, 0, 0, 0.3);
+      padding: 6px 10px;
+      border-radius: 10px;
     }
   </style>
 </head>
 <body>
   <div id="canvas-container"></div>
+  <audio id="radio-player" crossorigin="anonymous"></audio>
 
   <div class="hud">
     <header>
-      <div class="brand">
-        <span>J.A.R.V.I.S // 3D CORE</span>
-      </div>
+      <div class="brand">J.A.R.V.I.S // CORE OPERATIVO</div>
       <div class="status-pill">
         <span class="dot"></span>
         <span id="status-text">Pronto</span>
@@ -324,41 +276,37 @@
     <div class="bottom-dock">
       <div class="transcript-box">
         <div class="box-header">
-          <span>Trascrizione &amp; Attività</span>
-          <button id="clear-btn" style="padding: 4px 10px; font-size: 0.72rem;">Pulisci</button>
+          <span>Log &amp; Azioni Eseguite</span>
+          <button id="clear-btn" style="padding: 4px 10px; font-size: 0.7rem;">Pulisci</button>
         </div>
         <div class="messages" id="messages"></div>
       </div>
 
       <div class="controls-panel">
-        <div>
-          <div class="box-header">
-            <span>Controllo Vocale &amp; Testo</span>
-          </div>
-          <div class="btn-row">
-            <button id="mic-btn" class="primary">Avvia Microfono</button>
-            <button id="test-tts-btn">Test Voce</button>
-            <button id="stop-tts-btn">Zittisci</button>
-          </div>
+        <div class="btn-row">
+          <button id="mic-btn" class="primary">Avvia Microfono</button>
+          <button id="stop-tts-btn">Zittisci</button>
+          <button id="mail-auto-btn">Auto-Email</button>
         </div>
 
-        <form class="text-fallback" id="text-form">
-          <input type="text" id="text-input" placeholder="Scrivi un comando a JARVIS..." autocomplete="off" />
-          <button type="submit">Invia</button>
+        <form class="input-row" id="text-form">
+          <input type="text" id="text-input" placeholder="Comando (es. metti web radio, aggiungi evento domani alle 18...)" autocomplete="off" />
+          <button type="submit">Esegui</button>
         </form>
 
-        <div class="wa-card">
-          <div class="box-header" style="margin-bottom: 2px;">
-            <span>WhatsApp Risposte Automatiche</span>
-            <label class="toggle-label">
-              <input type="checkbox" id="wa-auto-toggle" checked />
-              Attive
-            </label>
+        <div class="radio-bar">
+          <span id="radio-status">Radio: spenta</span>
+          <button type="button" id="stop-radio-btn" style="padding: 4px 10px; font-size: 0.72rem;">Stop Radio</button>
+        </div>
+
+        <div class="sub-block">
+          <div class="box-header" style="margin-bottom: 0;">
+            <span>Auto-Istruzione &amp; Regole Apprese</span>
+            <span id="rules-count">0 regole</span>
           </div>
-          <textarea id="wa-rules" placeholder="Regole risposta automatica (es. Rispondi in modo cortese, indica che siamo operativi e chiedi nome e richiesta)..."></textarea>
-          <div class="wa-row">
-            <input type="text" id="wa-test-msg" placeholder="Simula messaggio WhatsApp in arrivo..." autocomplete="off" />
-            <button type="button" id="wa-test-btn">Test WA</button>
+          <div class="input-row">
+            <input type="text" id="teach-input" placeholder="Istruisci JARVIS (es. quando dico radio avvia jazz)..." autocomplete="off" />
+            <button type="button" id="teach-btn">Memorizza</button>
           </div>
         </div>
       </div>
@@ -366,10 +314,16 @@
   </div>
 
   <script>
-    // Inserisci qui il tuo URL /exec del deployment Google Apps Script
-    const API_URL = 'https://script.google.com/macros/s/AKfycbyk_O-3kWrYS7zeA8F25JxQLGg66F2IpH7g7hZevVqpu876cKrT8aqpCs3l75VlJMbn/exec';
+    const API_URL = 'INSERISCI_QUI_IL_TUO_URL_EXEC';
 
-    // --- 1. SCENA 3D CON THREE.JS ---
+    const RADIO_STREAMS = {
+      lofi: 'https://streams.fluxfm.de/Chillhop/mp3-128/streams.fluxfm.de/',
+      jazz: 'https://streams.fluxfm.de/jazz/mp3-128/streams.fluxfm.de/',
+      rock: 'https://streams.fluxfm.de/rock/mp3-128/streams.fluxfm.de/',
+      chill: 'https://streams.fluxfm.de/Ambient/mp3-128/streams.fluxfm.de/'
+    };
+
+    // --- 1. SCENA 3D ---
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
     camera.position.z = 5.5;
@@ -382,12 +336,7 @@
     const coreGroup = new THREE.Group();
     scene.add(coreGroup);
 
-    const coreMat = new THREE.MeshBasicMaterial({
-      color: 0xd4af37,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.75
-    });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xd4af37, wireframe: true, transparent: true, opacity: 0.75 });
     const coreMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.35, 2), coreMat);
     coreGroup.add(coreMesh);
 
@@ -467,21 +416,31 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // --- 2. UI & TRASCRIZIONE ---
+    // --- 2. UI, AUTO-ISTRUZIONE E RADIO ---
     const messagesEl = document.getElementById('messages');
     const interimEl = document.getElementById('interim-box');
     const statusTextEl = document.getElementById('status-text');
     const micBtn = document.getElementById('mic-btn');
-    const testTtsBtn = document.getElementById('test-tts-btn');
     const stopTtsBtn = document.getElementById('stop-tts-btn');
+    const mailAutoBtn = document.getElementById('mail-auto-btn');
+    const stopRadioBtn = document.getElementById('stop-radio-btn');
+    const radioStatusEl = document.getElementById('radio-status');
+    const radioPlayer = document.getElementById('radio-player');
+    const teachInput = document.getElementById('teach-input');
+    const teachBtn = document.getElementById('teach-btn');
+    const rulesCountEl = document.getElementById('rules-count');
     const clearBtn = document.getElementById('clear-btn');
     const textForm = document.getElementById('text-form');
     const textInput = document.getElementById('text-input');
-    const waAutoToggle = document.getElementById('wa-auto-toggle');
-    const waRulesInput = document.getElementById('wa-rules');
-    const waTestMsgInput = document.getElementById('wa-test-msg');
-    const waTestBtn = document.getElementById('wa-test-btn');
+
     const conversationHistory = [];
+    let learnedRules = JSON.parse(localStorage.getItem('jarvis_learned_rules') || '[]');
+
+    function updateRulesBadge() {
+      localStorage.setItem('jarvis_learned_rules', JSON.stringify(learnedRules));
+      rulesCountEl.textContent = learnedRules.length + (learnedRules.length === 1 ? ' regola' : ' regole');
+    }
+    updateRulesBadge();
 
     function setState(newState, label) {
       aiState = newState;
@@ -496,7 +455,7 @@
       div.className = 'msg ' + role;
       const meta = document.createElement('div');
       meta.className = 'meta';
-      meta.textContent = role === 'user' ? 'TU' : (role === 'whatsapp' ? 'WHATSAPP AUTO' : 'JARVIS');
+      meta.textContent = role === 'user' ? 'TU' : (role === 'action' ? 'AZIONE' : 'JARVIS');
       const body = document.createElement('div');
       body.textContent = text;
       div.appendChild(meta);
@@ -515,50 +474,50 @@
       }
     }
 
-    // --- 3. SINTESI VOCALE ---
-    let isSpeaking = false;
-
-    function pickItalianVoice() {
-      const voices = ('speechSynthesis' in window && window.speechSynthesis.getVoices()) || [];
-      if (!voices.length) return null;
-      return (
-        voices.find(v => v.lang && v.lang.toLowerCase() === 'it-it') ||
-        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('it')) ||
-        null
-      );
+    function playRadioStation(station, customUrl) {
+      const key = String(station || 'lofi').toLowerCase();
+      const url = customUrl || RADIO_STREAMS[key] || RADIO_STREAMS.lofi;
+      radioPlayer.src = url;
+      radioPlayer.play().then(() => {
+        radioStatusEl.textContent = 'Radio: ' + key.toUpperCase() + ' attiva';
+        appendMessage('action', 'Web radio avviata (' + key + ').');
+      }).catch((err) => {
+        radioStatusEl.textContent = 'Radio: errore stream';
+        appendMessage('action', 'Errore avvio radio: ' + err.message);
+      });
     }
+
+    function stopRadioStation() {
+      try {
+        radioPlayer.pause();
+        radioPlayer.currentTime = 0;
+      } catch (e) {}
+      radioStatusEl.textContent = 'Radio: spenta';
+      appendMessage('action', 'Web radio fermata.');
+    }
+
+    stopRadioBtn.addEventListener('click', stopRadioStation);
+
+    // --- 3. VOCE IN USCITA ---
+    let isSpeaking = false;
 
     function speakText(text) {
       if (!text || !('speechSynthesis' in window)) return;
       try { window.speechSynthesis.cancel(); } catch (e) {}
-
       const clean = String(text).replace(/[*#_`~]/g, '').trim();
       const utterance = new SpeechSynthesisUtterance(clean);
       utterance.lang = 'it-IT';
-      utterance.rate = 1.02;
+      utterance.rate = 1.03;
       utterance.pitch = 0.96;
-
-      const itVoice = pickItalianVoice();
+      const voices = window.speechSynthesis.getVoices() || [];
+      const itVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('it'));
       if (itVoice) utterance.voice = itVoice;
-
-      utterance.onstart = () => {
-        isSpeaking = true;
-        setState('SPEAKING', 'JARVIS sta parlando');
-      };
-
-      utterance.onend = utterance.onerror = () => {
-        isSpeaking = false;
-        setState('IDLE', 'Pronto');
-      };
-
+      utterance.onstart = () => { isSpeaking = true; setState('SPEAKING', 'JARVIS parla'); };
+      utterance.onend = utterance.onerror = () => { isSpeaking = false; setState('IDLE', 'Pronto'); };
       setTimeout(() => {
         try { window.speechSynthesis.speak(utterance); } catch (e) {}
       }, 60);
     }
-
-    testTtsBtn.addEventListener('click', () => {
-      speakText('Sistemi vocali e modulo WhatsApp attivi.');
-    });
 
     stopTtsBtn.addEventListener('click', () => {
       if ('speechSynthesis' in window) {
@@ -568,7 +527,7 @@
       setState('IDLE', 'Pronto');
     });
 
-    // --- 4. CHIAMATA BACKEND APPS SCRIPT ---
+    // --- 4. BACKEND ---
     async function callBackend(payload) {
       if (!API_URL || API_URL.includes('INSERISCI_QUI')) {
         throw new Error('Inserisci il tuo URL /exec in API_URL dentro index.html');
@@ -582,7 +541,65 @@
       return await res.json();
     }
 
-    // --- 5. MICROFONO + TRASCRIZIONE GROQ WHISPER ---
+    function processServerActions(res) {
+      if (Array.isArray(res.learnedRules)) {
+        learnedRules = res.learnedRules;
+        updateRulesBadge();
+      }
+      const actions = Array.isArray(res.actions) ? res.actions : [];
+      actions.forEach((act) => {
+        if (act.type === 'play_radio') {
+          const p = act.payload || act;
+          playRadioStation(p.station, p.streamUrl);
+        } else if (act.type === 'stop_radio') {
+          stopRadioStation();
+        } else if (act.type === 'calendar_add') {
+          if (act.ok) {
+            appendMessage('action', 'Calendario aggiornato: "' + act.detail.title + '" (' + act.detail.start + ').');
+          } else {
+            appendMessage('action', 'Errore calendario: ' + (act.error || 'permesso o data non valida'));
+          }
+        } else if (act.type === 'email_auto_reply') {
+          if (act.ok) {
+            appendMessage('action', 'Email automatiche inviate: ' + act.detail.processedCount + '.');
+          } else {
+            appendMessage('action', 'Errore email automatiche: ' + (act.error || 'errore'));
+          }
+        } else if (act.type === 'whatsapp_send') {
+          if (act.ok) {
+            appendMessage('action', 'Messaggio WhatsApp inviato via webhook.');
+          } else {
+            appendMessage('action', 'WhatsApp non inviato: ' + (act.error || 'webhook non configurato'));
+          }
+        }
+      });
+    }
+
+    async function sendToJarvis(userText) {
+      appendMessage('user', userText);
+      setState('THINKING', 'JARVIS esegue...');
+      try {
+        const res = await callBackend({
+          action: 'chat',
+          userMessage: userText,
+          history: conversationHistory.slice(-8),
+          clientRules: learnedRules
+        });
+        if (!res || !res.ok) {
+          appendMessage('jarvis', 'Errore: ' + (res && res.error ? res.error : 'risposta non valida'));
+          setState('IDLE', 'Errore');
+          return;
+        }
+        appendMessage('jarvis', res.reply);
+        processServerActions(res);
+        speakText(res.reply);
+      } catch (err) {
+        appendMessage('jarvis', 'Errore di rete: ' + err.message);
+        setState('IDLE', 'Errore');
+      }
+    }
+
+    // --- 5. MICROFONO ---
     let mediaRecorder = null;
     let audioChunks = [];
     let isRecording = false;
@@ -599,24 +616,15 @@
 
     micBtn.addEventListener('click', async () => {
       if (isSpeaking) return;
-
       if (!isRecording) {
         try {
-          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            throw new Error('getUserMedia non disponibile in questo contesto.');
-          }
-
           activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
           const options = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
             ? { mimeType: 'audio/webm;codecs=opus' }
             : {};
           mediaRecorder = new MediaRecorder(activeStream, options);
           audioChunks = [];
-
-          mediaRecorder.ondataavailable = (e) => {
-            if (e.data && e.data.size > 0) audioChunks.push(e.data);
-          };
-
+          mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) audioChunks.push(e.data); };
           mediaRecorder.onstop = async () => {
             if (activeStream) {
               activeStream.getTracks().forEach(t => t.stop());
@@ -625,27 +633,20 @@
             const mimeType = mediaRecorder.mimeType || 'audio/webm';
             const blob = new Blob(audioChunks, { type: mimeType });
             audioChunks = [];
-
             if (blob.size < 500) {
               setState('IDLE', 'Audio troppo corto');
               setInterim('');
               return;
             }
-
-            setState('THINKING', 'Trascrizione voce...');
+            setState('THINKING', 'Trascrizione...');
             setInterim('Trascrizione in corso...');
-
             try {
               const base64 = await blobToBase64(blob);
               const data = await callBackend({ action: 'transcribe', base64Audio: base64, mimeType });
               setInterim('');
-              if (!data || !data.ok) {
-                appendMessage('jarvis', 'Errore trascrizione: ' + (data && data.error ? data.error : 'sconosciuto'));
-                setState('IDLE', 'Errore');
-                return;
-              }
-              if (!data.text) {
-                setState('IDLE', 'Nessuna parola rilevata');
+              if (!data || !data.ok || !data.text) {
+                appendMessage('jarvis', data && data.error ? data.error : 'Nessuna parola rilevata.');
+                setState('IDLE', 'Pronto');
                 return;
               }
               await sendToJarvis(data.text);
@@ -655,16 +656,15 @@
               setState('IDLE', 'Errore');
             }
           };
-
           mediaRecorder.start();
           isRecording = true;
           micBtn.textContent = 'Invia Voce';
           micBtn.classList.add('active');
-          setState('LISTENING', 'Sto registrando...');
+          setState('LISTENING', 'In ascolto...');
           setInterim('Parla ora, poi clicca "Invia Voce".');
         } catch (err) {
           setInterim('');
-          setState('IDLE', 'Errore mic: ' + (err.name || err.message));
+          setState('IDLE', 'Errore mic');
           appendMessage('jarvis', 'Errore microfono: ' + (err.message || err.name));
         }
       } else {
@@ -677,62 +677,35 @@
       }
     });
 
-    async function sendToJarvis(userText) {
-      appendMessage('user', userText);
-      setState('THINKING', 'JARVIS elabora...');
+    mailAutoBtn.addEventListener('click', async () => {
+      setState('THINKING', 'Controllo email...');
       try {
-        const res = await callBackend({
-          action: 'chat',
-          userMessage: userText,
-          history: conversationHistory.slice(-10)
-        });
+        const res = await callBackend({ action: 'email_auto_reply', rules: learnedRules.join(' | ') });
         if (!res || !res.ok) {
-          appendMessage('jarvis', 'Attenzione: ' + (res && res.error ? res.error : 'Errore backend'));
-          setState('IDLE', 'Errore');
-          return;
+          appendMessage('action', 'Errore email: ' + (res && res.error ? res.error : 'errore'));
+        } else {
+          appendMessage('action', 'Risposte automatiche email inviate: ' + res.processedCount + '.');
         }
-        appendMessage('jarvis', res.reply);
-        speakText(res.reply);
       } catch (err) {
-        appendMessage('jarvis', 'Errore di comunicazione: ' + err.message);
-        setState('IDLE', 'Errore');
+        appendMessage('action', 'Errore email: ' + err.message);
       }
-    }
+      setState('IDLE', 'Pronto');
+    });
 
-    waTestBtn.addEventListener('click', async () => {
-      const incoming = waTestMsgInput.value.trim();
-      if (!incoming) return;
-      waTestMsgInput.value = '';
-      setState('THINKING', 'Elaborazione WhatsApp...');
-
+    teachBtn.addEventListener('click', async () => {
+      const rule = teachInput.value.trim();
+      if (!rule) return;
+      teachInput.value = '';
+      if (!learnedRules.includes(rule)) learnedRules.push(rule);
+      updateRulesBadge();
+      appendMessage('action', 'Nuova regola memorizzata: "' + rule + '".');
       try {
-        const res = await callBackend({
-          action: 'whatsapp_inbound',
-          phone: '+390000000000',
-          contactName: 'Cliente Test',
-          message: incoming,
-          autoReplyEnabled: waAutoToggle.checked,
-          rules: waRulesInput.value.trim()
-        });
-        if (!res || !res.ok) {
-          appendMessage('whatsapp', 'Errore WhatsApp: ' + (res && res.error ? res.error : 'sconosciuto'));
-          setState('IDLE', 'Errore');
-          return;
+        const res = await callBackend({ action: 'save_learned_rule', rule: rule });
+        if (res && Array.isArray(res.rules)) {
+          learnedRules = res.rules;
+          updateRulesBadge();
         }
-        if (!res.autoReplyEnabled) {
-          appendMessage('whatsapp', 'Ricevuto: "' + incoming + '" — Risposta automatica disattivata.');
-          setState('IDLE', 'Pronto');
-          return;
-        }
-        const statusInfo = res.dispatchedToWebhook
-          ? ' (Inviata al webhook)'
-          : ' (Pronta / nessun webhook di invio configurato)';
-        appendMessage('whatsapp', 'In arrivo: "' + incoming + '"\nRisposta automatica' + statusInfo + ': ' + res.reply);
-        setState('IDLE', 'Pronto');
-      } catch (err) {
-        appendMessage('whatsapp', 'Errore comunicazione WhatsApp: ' + err.message);
-        setState('IDLE', 'Errore');
-      }
+      } catch (e) {}
     });
 
     textForm.addEventListener('submit', (e) => {
