@@ -1388,10 +1388,26 @@
         await setWhatsAppAutoReply(true, true);
         return;
       }
-      if (lower.includes('qr') && lower.includes('whatsapp')) {
-        appendMessage('jarvis', 'Ecco il QR code per collegare WhatsApp.');
+      if (/\bqr\b/.test(lower) || lower.includes('qr cod') || (lower.includes('collega') && lower.includes('whatsapp'))) {
+        const msg = 'Ecco il QR code per collegare WhatsApp.';
+        appendMessage('jarvis', msg);
         await triggerWhatsAppQr();
+        speakText(msg);
         return;
+      }
+
+      const saveRuleMatch = userText.match(/^(?:volevo\s+)?(?:memorizza(?:re)?|salva(?:re)?|ricorda(?:re)?)(?:\s+(?:la\s+regola|questa\s+regola|che))?\s*[:\-]?\s*(.+)$/i);
+      if (saveRuleMatch && saveRuleMatch[1] && !/^(?:se\s+puoi|la\s+puoi\s+salvare|una\s+regola)/i.test(saveRuleMatch[1].trim())) {
+        const cleanRule = saveRuleMatch[1].replace(/^che\s+/i, '').trim();
+        if (cleanRule.length > 4) {
+          setState('THINKING', 'Salvataggio regola...');
+          await addRule(cleanRule);
+          const msg = 'Regola salvata: ' + cleanRule;
+          appendMessage('jarvis', msg);
+          speakText(msg);
+          setState('IDLE', 'Pronto');
+          return;
+        }
       }
 
       if (lower.includes('ferma radio') || lower.includes('stop radio')) {
