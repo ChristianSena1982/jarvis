@@ -28,6 +28,15 @@ let connectedPhone = '';
 let isStartingSocket = false;
 let reconnectTimer = null;
 let backupTimer = null;
+let qrCycleCount = 0;
+const MAX_QR_CYCLES = 3;
+
+function clearReconnectTimer() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+}
 
 function scheduleReconnect(delayMs = 4000) {
   if (reconnectTimer) return;
@@ -75,28 +84,48 @@ async function restoreAuthFromAppsScript() {
     if (json && json.ok && json.files && Object.keys(json.files).length > 0) {
       fs.mkdirSync(AUTH_DIR, { recursive: true });
       for (const [name, content] of Object.entries(json.files)) {
-        fs.writeFileSync(path.join(AUTH_DIR, name), Buffer.from(content, 'base64'));
+        const safeName = path.basename(name);
+        fs.writeFileSync(path.join(AUTH_DIR, safeName), Buffer.from(String(content), 'base64'));
       }
-      console.log('Sessione WhatsApp ripristinata da Apps Script.');
+      console.log('Sessione WhatsApp ripristinata da Apps Script (' + Object.keys(json.files).length + ' file).');
     }
   } catch (err) {
     console.error('Errore ripristino sessione:', err.message);
   }
 }
 
+function collectAuthFilesBase64() {
+  if (!fs.existsSync(AUTH_DIR)) return {};
+  const files = {};
+  const names = fs.readdirSync(AUTH_DIR).sort();
+  for (const name of names) {
+    const full = path.join(AUTH_DIR, name);
+    if (fs.statSync(full).isFile()) {
+      files[name] = fs.readFileSync(full).toString('base64');
+    }
+  }
+  return files;
+}
+
 async function backupAuthToAppsScript() {
   if (!APPS_SCRIPT_EXEC_URL || !fs.existsSync(AUTH_DIR)) return;
   try {
-    const files = {};
-    for (const name of fs.readdirSync(AUTH_DIR)) {
-      const full = path.join(AUTH_DIR, name);
-      if (fs.statSync(full).isFile()) {
-        files[name] = fs.readFileSync(full).toString('base64');
-      }
+    const files = collectAuthFilesBase64();
+    const entries = Object.entries(files);
+    if (entries.length === 0) return;
+
+    // Invia a blocchi per evitare limiti di payload o proprietà
+    const batchSize = 15;
+    for (let i = 0; i < entries.length; i += batchSize) {
+      const chunk = Object.fromEntries(entries.slice(i, i + batchSize));
+      await forwardToAppsScript({
+        action: 'whatsapp_session',
+        subAction: 'save',
+        resetFirst: i === 0,
+        files: chunk
+      });
     }
-    if (Object.keys(files).length === 0) return;
-    await forwardToAppsScript({ action: 'whatsapp_session', subAction: 'save', files });
-    console.log('Sessione WhatsApp salvata su Apps Script.');
+    console.log('Sessione WhatsApp salvata su Apps Script (' + entries.length + ' file).');
   } catch (err) {
     console.error('Errore backup sessione:', err.message);
   }
@@ -150,6 +179,7 @@ async function transcribeAudioMessage(msg) {
 async function startWhatsApp() {
   if (isStartingSocket) return;
   isStartingSocket = true;
+  clearReconnectTimer();
 
   try {
     if (sock) {
@@ -160,6 +190,7 @@ async function startWhatsApp() {
       sock = null;
     }
 
+    fs.mkdirSync(AUTH_DIR, { recursive: true });
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
     const { version } = await fetchLatestBaileysVersion();
 
@@ -190,6 +221,7 @@ async function startWhatsApp() {
 
       if (connection === 'open') {
         latestQr = '';
+        qrCycleCount = 0;
         connectionStatus = 'CONNECTED';
         connectedPhone = (sock.user && sock.user.id) ? sock.user.id.split(':')[0] : '';
         console.log('WhatsApp connesso:', connectedPhone || 'numero attivo');
@@ -205,7 +237,21 @@ async function startWhatsApp() {
           connectionStatus = 'LOGGED_OUT';
           connectedPhone = '';
           latestQr = '';
-          console.log('Sessione disconnessa dal telefono. Rigenera il QR code.');
+          qrCycleCount = 0;
+          console.log('Sessione disconnessa dal telefono. Usa /reset-qr per rigenerare il QR code.');
+          return;
+        }
+
+        if (statusCode === 408 || /qr refs attempts ended/i.test(reason)) {
+          qrCycleCount += 1;
+          latestQr = '';
+          if (qrCycleCount >= MAX_QR_CYCLES) {
+            connectionStatus = 'QR_EXPIRED';
+            console.log('QR scaduto dopo più tentativi. Richiedi /qr o /reset-qr per riprovare.');
+            return;
+          }
+          connectionStatus = 'STARTING';
+          scheduleReconnect(2500);
           return;
         }
 
@@ -287,8 +333,18 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-app.get('/qr', (req, res) => {
+app.get('/qr', async (req, res) => {
   if (!checkAuth(req, res)) return;
+
+  if (connectionStatus !== 'CONNECTED' && !latestQr && !isStartingSocket) {
+    qrCycleCount = 0;
+    await startWhatsApp();
+    for (let i = 0; i < 12; i++) {
+      if (latestQr || connectionStatus === 'CONNECTED') break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+
   res.json({
     ok: true,
     connected: connectionStatus === 'CONNECTED',
@@ -298,13 +354,29 @@ app.get('/qr', (req, res) => {
   });
 });
 
+app.post('/reconnect', async (req, res) => {
+  if (!checkAuth(req, res)) return;
+  try {
+    qrCycleCount = 0;
+    connectionStatus = 'STARTING';
+    await restoreAuthFromAppsScript();
+    isStartingSocket = false;
+    await startWhatsApp();
+    return res.json({
+      ok: true,
+      connected: connectionStatus === 'CONNECTED',
+      status: connectionStatus,
+      phone: connectedPhone
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.post('/reset-qr', async (req, res) => {
   if (!checkAuth(req, res)) return;
   try {
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-    }
+    clearReconnectTimer();
     if (sock) {
       try {
         sock.ev.removeAllListeners();
@@ -315,12 +387,13 @@ app.post('/reset-qr', async (req, res) => {
 
     latestQr = '';
     connectedPhone = '';
+    qrCycleCount = 0;
     connectionStatus = 'STARTING';
 
     if (fs.existsSync(AUTH_DIR)) {
       fs.rmSync(AUTH_DIR, { recursive: true, force: true });
     }
-    await forwardToAppsScript({ action: 'whatsapp_session', subAction: 'save', files: {} });
+    await forwardToAppsScript({ action: 'whatsapp_session', subAction: 'save', resetFirst: true, files: {} });
 
     isStartingSocket = false;
     await startWhatsApp();
