@@ -31,7 +31,6 @@
       flex-direction: column;
     }
 
-    /* Gate PIN iniziale: blocca la vista operativa finché non sbloccato */
     #pin-gate {
       position: fixed;
       inset: 0;
@@ -415,7 +414,6 @@
       padding: 4px 2px;
     }
 
-    /* Modale Espandi Regole */
     #rules-modal {
       position: fixed;
       inset: 0;
@@ -509,7 +507,6 @@
   </style>
 </head>
 <body>
-  <!-- Schermata di blocco PIN mostrata prima della dashboard -->
   <div id="pin-gate">
     <form id="pin-form" class="pin-card">
       <div class="pin-title">J.A.R.V.I.S // ACCESSO RISERVATO</div>
@@ -526,7 +523,6 @@
     </form>
   </div>
 
-  <!-- Modale espansa per leggere, modificare o cancellare le regole -->
   <div id="rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
     <div class="rules-modal-card">
       <div class="rules-modal-header">
@@ -1045,9 +1041,19 @@
       statusTextEl.textContent = label;
     }
 
+    function cleanDisplayMarkdown(text) {
+      return String(text || '')
+        .replace(/\*\*(.*?)\*\*/g, '$1')
+        .replace(/__(.*?)__/g, '$1')
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/`([^`]+)`/g, '$1')
+        .trim();
+    }
+
     function appendMessage(role, text) {
+      const displayText = role === 'jarvis' ? cleanDisplayMarkdown(text) : String(text || '');
       if (role === 'user' || role === 'jarvis') {
-        conversationHistory.push({ role, text });
+        conversationHistory.push({ role, text: displayText });
       }
       const div = document.createElement('div');
       div.className = 'msg ' + role;
@@ -1055,7 +1061,7 @@
       meta.className = 'meta';
       meta.textContent = role === 'user' ? 'TU' : (role === 'action' ? 'AZIONE' : 'JARVIS');
       const body = document.createElement('div');
-      body.textContent = text;
+      body.textContent = displayText;
       div.appendChild(meta);
       div.appendChild(body);
       messagesEl.appendChild(div);
