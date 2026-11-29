@@ -1,21 +1,24 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const fs = require('fs');
 const pino = require('pino');
 const {
   default: makeWASocket,
   useMultiFileAuthState,
   DisconnectReason,
-  fetchLatestBaileysVersion
+  fetchLatestBaileysVersion,
+  downloadMediaMessage
 } = require('@whiskeysockets/baileys');
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '25mb' }));
 
 const PORT = process.env.PORT || 3000;
 const APPS_SCRIPT_EXEC_URL = (process.env.APPS_SCRIPT_EXEC_URL || '').trim();
 const BRIDGE_TOKEN = (process.env.BRIDGE_TOKEN || '').trim();
+const AUTH_DIR = path.join(__dirname, 'auth_info_baileys');
 
 let sock = null;
 let latestQr = '';
@@ -23,6 +26,7 @@ let connectionStatus = 'STARTING';
 let connectedPhone = '';
 let isStartingSocket = false;
 let reconnectTimer = null;
+let backupTimer = null;
 
 function scheduleReconnect(delayMs = 4000) {
   if (reconnectTimer) return;
@@ -58,6 +62,85 @@ async function forwardToAppsScript(payload) {
   return null;
 }
 
+async function restoreAuthFromAppsScript() {
+  if (!APPS_SCRIPT_EXEC_URL) return;
+  try {
+    const json = await forwardToAppsScript({ action: 'whatsapp_session', subAction: 'load' });
+    if (json && json.ok && json.files && Object.keys(json.files).length > 0) {
+      fs.mkdirSync(AUTH_DIR, { recursive: true });
+      for (const [name, content] of Object.entries(json.files)) {
+        fs.writeFileSync(path.join(AUTH_DIR, name), Buffer.from(content, 'base64'));
+      }
+      console.log('Sessione WhatsApp ripristinata da Apps Script.');
+    }
+  } catch (err) {
+    console.error('Errore ripristino sessione:', err.message);
+  }
+}
+
+async function backupAuthToAppsScript() {
+  if (!APPS_SCRIPT_EXEC_URL || !fs.existsSync(AUTH_DIR)) return;
+  try {
+    const files = {};
+    for (const name of fs.readdirSync(AUTH_DIR)) {
+      const full = path.join(AUTH_DIR, name);
+      if (fs.statSync(full).isFile()) {
+        files[name] = fs.readFileSync(full).toString('base64');
+      }
+    }
+    if (Object.keys(files).length === 0) return;
+    await forwardToAppsScript({ action: 'whatsapp_session', subAction: 'save', files });
+    console.log('Sessione WhatsApp salvata su Apps Script.');
+  } catch (err) {
+    console.error('Errore backup sessione:', err.message);
+  }
+}
+
+function scheduleAuthBackup(delayMs = 2500) {
+  if (backupTimer) clearTimeout(backupTimer);
+  backupTimer = setTimeout(() => {
+    backupTimer = null;
+    backupAuthToAppsScript();
+  }, delayMs);
+}
+
+async function transcribeAudioMessage(msg) {
+  const audioMsg = msg.message?.audioMessage;
+  if (!audioMsg) return '';
+
+  try {
+    const buffer = await downloadMediaMessage(
+      msg,
+      'buffer',
+      {},
+      {
+        logger: pino({ level: 'silent' }),
+        reuploadRequest: sock.updateMediaMessage
+      }
+    );
+    if (!buffer || buffer.length === 0) return '';
+
+    const base64Audio = Buffer.from(buffer).toString('base64');
+    const mimeType = (audioMsg.mimetype || 'audio/ogg; codecs=opus').split(';')[0].trim();
+
+    const tr = await forwardToAppsScript({
+      action: 'transcribe',
+      base64Audio,
+      mimeType,
+      source: 'whatsapp_voice'
+    });
+
+    if (tr && tr.ok && tr.text) {
+      return String(tr.text).trim();
+    }
+    console.warn('Trascrizione vocale WA non riuscita:', tr && tr.error ? tr.error : 'risposta vuota');
+    return '';
+  } catch (err) {
+    console.error('Errore download/trascrizione vocale WA:', err.message);
+    return '';
+  }
+}
+
 async function startWhatsApp() {
   if (isStartingSocket) return;
   isStartingSocket = true;
@@ -71,7 +154,7 @@ async function startWhatsApp() {
       sock = null;
     }
 
-    const { state, saveCreds } = await useMultiFileAuthState('./auth_info_baileys');
+    const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
     const { version } = await fetchLatestBaileysVersion();
 
     sock = makeWASocket({
@@ -85,7 +168,10 @@ async function startWhatsApp() {
       keepAliveIntervalMs: 25000
     });
 
-    sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('creds.update', async () => {
+      await saveCreds();
+      scheduleAuthBackup(2500);
+    });
 
     sock.ev.on('connection.update', (update) => {
       const { connection, lastDisconnect, qr } = update;
@@ -101,6 +187,7 @@ async function startWhatsApp() {
         connectionStatus = 'CONNECTED';
         connectedPhone = (sock.user && sock.user.id) ? sock.user.id.split(':')[0] : '';
         console.log('WhatsApp connesso:', connectedPhone || 'numero attivo');
+        scheduleAuthBackup(1500);
       }
 
       if (connection === 'close') {
@@ -130,24 +217,34 @@ async function startWhatsApp() {
           const remoteJid = msg.key.remoteJid || '';
           if (remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') continue;
 
-          const text = (
+          const phone = remoteJid.replace(/@s\.whatsapp\.net$/, '');
+          const contactName = (msg.pushName || '').trim();
+
+          let text = (
             msg.message.conversation ||
             msg.message.extendedTextMessage?.text ||
             msg.message.imageMessage?.caption ||
             msg.message.videoMessage?.caption ||
             ''
           ).trim();
+
+          let isVoice = false;
+          if (!text && msg.message.audioMessage) {
+            isVoice = true;
+            console.log(`Vocale WA ricevuto da ${phone}, avvio trascrizione...`);
+            text = await transcribeAudioMessage(msg);
+          }
+
           if (!text) continue;
 
-          const phone = remoteJid.replace(/@s\.whatsapp\.net$/, '');
-          const contactName = (msg.pushName || '').trim();
-          console.log(`Messaggio WA ricevuto da ${phone}: "${text}"`);
+          console.log(`Messaggio WA (${isVoice ? 'VOCALE' : 'TESTO'}) da ${phone}: "${text}"`);
 
           const data = await forwardToAppsScript({
             action: 'whatsapp_inbound',
             phone,
             contactName,
             message: text,
+            isVoice,
             source: 'baileys_bridge'
           });
 
@@ -167,53 +264,6 @@ async function startWhatsApp() {
     scheduleReconnect(5000);
   } finally {
     isStartingSocket = false;
-  }
-}
-
-const fs = require('fs');
-const AUTH_DIR = path.join(__dirname, 'auth_info_baileys');
-
-async function restoreAuthFromAppsScript() {
-  if (!APPS_SCRIPT_EXEC_URL) return;
-  try {
-    const resp = await fetch(APPS_SCRIPT_EXEC_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'whatsapp_session', subAction: 'load' }),
-      redirect: 'follow'
-    });
-    const json = JSON.parse(await resp.text());
-    if (json && json.ok && json.files && Object.keys(json.files).length > 0) {
-      fs.mkdirSync(AUTH_DIR, { recursive: true });
-      for (const [name, content] of Object.entries(json.files)) {
-        fs.writeFileSync(path.join(AUTH_DIR, name), Buffer.from(content, 'base64'));
-      }
-      console.log('Sessione WhatsApp ripristinata da Apps Script.');
-    }
-  } catch (err) {
-    console.error('Errore ripristino sessione:', err.message);
-  }
-}
-
-async function backupAuthToAppsScript() {
-  if (!APPS_SCRIPT_EXEC_URL || !fs.existsSync(AUTH_DIR)) return;
-  try {
-    const files = {};
-    for (const name of fs.readdirSync(AUTH_DIR)) {
-      const full = path.join(AUTH_DIR, name);
-      if (fs.statSync(full).isFile()) {
-        files[name] = fs.readFileSync(full).toString('base64');
-      }
-    }
-    await fetch(APPS_SCRIPT_EXEC_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'whatsapp_session', subAction: 'save', files }),
-      redirect: 'follow'
-    });
-    console.log('Sessione WhatsApp salvata su Apps Script.');
-  } catch (err) {
-    console.error('Errore backup sessione:', err.message);
   }
 }
 
@@ -271,7 +321,8 @@ app.post('/send', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   console.log('JARVIS WhatsApp Bridge attivo sulla porta ' + PORT);
+  await restoreAuthFromAppsScript();
   startWhatsApp();
 });
