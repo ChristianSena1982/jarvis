@@ -30,6 +30,21 @@ let reconnectTimer = null;
 let backupTimer = null;
 let qrCycleCount = 0;
 const MAX_QR_CYCLES = 3;
+const waLogs = [];
+
+function pushWaLog(level, message, meta = {}) {
+  const entry = {
+    timestamp: new Date().toISOString(),
+    level: String(level || 'INFO').toUpperCase(),
+    message: String(message || '').trim(),
+    ...meta
+  };
+  waLogs.push(entry);
+  if (waLogs.length > 60) {
+    waLogs.shift();
+  }
+  console.log(`[WA:${entry.level}] ${entry.message}`);
+}
 
 function clearReconnectTimer() {
   if (reconnectTimer) {
@@ -48,7 +63,7 @@ function scheduleReconnect(delayMs = 4000) {
 
 async function forwardToAppsScript(payload) {
   if (!APPS_SCRIPT_EXEC_URL) {
-    console.error('APPS_SCRIPT_EXEC_URL non impostato nelle variabili d’ambiente.');
+    pushWaLog('ERROR', 'APPS_SCRIPT_EXEC_URL non impostato nelle variabili d’ambiente.');
     return null;
   }
 
@@ -68,7 +83,7 @@ async function forwardToAppsScript(payload) {
       const text = await resp.text();
       return JSON.parse(text);
     } catch (err) {
-      console.error(`Tentativo ${attempt} verso Apps Script fallito:`, err.message);
+      pushWaLog('ERROR', `Tentativo ${attempt} verso Apps Script fallito: ${err.message}`);
       if (attempt < 2) {
         await new Promise((resolve) => setTimeout(resolve, 1500));
       }
@@ -87,10 +102,10 @@ async function restoreAuthFromAppsScript() {
         const safeName = path.basename(name);
         fs.writeFileSync(path.join(AUTH_DIR, safeName), Buffer.from(String(content), 'base64'));
       }
-      console.log('Sessione WhatsApp ripristinata da Apps Script (' + Object.keys(json.files).length + ' file).');
+      pushWaLog('INFO', 'Sessione WhatsApp ripristinata da Apps Script (' + Object.keys(json.files).length + ' file).');
     }
   } catch (err) {
-    console.error('Errore ripristino sessione:', err.message);
+    pushWaLog('ERROR', 'Errore ripristino sessione: ' + err.message);
   }
 }
 
@@ -114,7 +129,6 @@ async function backupAuthToAppsScript() {
     const entries = Object.entries(files);
     if (entries.length === 0) return;
 
-    // Invia a blocchi per evitare limiti di payload o proprietà
     const batchSize = 15;
     for (let i = 0; i < entries.length; i += batchSize) {
       const chunk = Object.fromEntries(entries.slice(i, i + batchSize));
@@ -125,9 +139,9 @@ async function backupAuthToAppsScript() {
         files: chunk
       });
     }
-    console.log('Sessione WhatsApp salvata su Apps Script (' + entries.length + ' file).');
+    pushWaLog('INFO', 'Sessione WhatsApp salvata su Apps Script (' + entries.length + ' file).');
   } catch (err) {
-    console.error('Errore backup sessione:', err.message);
+    pushWaLog('ERROR', 'Errore backup sessione: ' + err.message);
   }
 }
 
@@ -168,10 +182,10 @@ async function transcribeAudioMessage(msg) {
     if (tr && tr.ok && tr.text) {
       return String(tr.text).trim();
     }
-    console.warn('Trascrizione vocale WA non riuscita:', tr && tr.error ? tr.error : 'risposta vuota');
+    pushWaLog('WARN', 'Trascrizione vocale WA non riuscita: ' + (tr && tr.error ? tr.error : 'risposta vuota'));
     return '';
   } catch (err) {
-    console.error('Errore download/trascrizione vocale WA:', err.message);
+    pushWaLog('ERROR', 'Errore download/trascrizione vocale WA: ' + err.message);
     return '';
   }
 }
@@ -216,7 +230,7 @@ async function startWhatsApp() {
       if (qr) {
         latestQr = qr;
         connectionStatus = 'QR_READY';
-        console.log('Nuovo QR code WhatsApp generato.');
+        pushWaLog('INFO', 'Nuovo QR code WhatsApp generato.');
       }
 
       if (connection === 'open') {
@@ -224,21 +238,21 @@ async function startWhatsApp() {
         qrCycleCount = 0;
         connectionStatus = 'CONNECTED';
         connectedPhone = (sock.user && sock.user.id) ? sock.user.id.split(':')[0] : '';
-        console.log('WhatsApp connesso:', connectedPhone || 'numero attivo');
+        pushWaLog('INFO', 'WhatsApp connesso: ' + (connectedPhone || 'numero attivo'));
         scheduleAuthBackup(1500);
       }
 
       if (connection === 'close') {
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         const reason = lastDisconnect?.error?.message || 'chiusura socket';
-        console.log('Connessione WhatsApp chiusa. Codice:', statusCode || 'sconosciuto', '| Motivo:', reason);
+        pushWaLog('WARN', 'Connessione WhatsApp chiusa. Codice: ' + (statusCode || 'sconosciuto') + ' | Motivo: ' + reason);
 
         if (statusCode === DisconnectReason.loggedOut || statusCode === 401) {
           connectionStatus = 'LOGGED_OUT';
           connectedPhone = '';
           latestQr = '';
           qrCycleCount = 0;
-          console.log('Sessione disconnessa dal telefono. Usa /reset-qr per rigenerare il QR code.');
+          pushWaLog('WARN', 'Sessione disconnessa dal telefono. Usa /reset-qr per rigenerare il QR code.');
           return;
         }
 
@@ -247,7 +261,7 @@ async function startWhatsApp() {
           latestQr = '';
           if (qrCycleCount >= MAX_QR_CYCLES) {
             connectionStatus = 'QR_EXPIRED';
-            console.log('QR scaduto dopo più tentativi. Richiedi /qr o /reset-qr per riprovare.');
+            pushWaLog('WARN', 'QR scaduto dopo più tentativi. Richiedi /qr o /reset-qr per riprovare.');
             return;
           }
           connectionStatus = 'STARTING';
@@ -283,13 +297,13 @@ async function startWhatsApp() {
           let isVoice = false;
           if (!text && msg.message.audioMessage) {
             isVoice = true;
-            console.log(`Vocale WA ricevuto da ${phone}, avvio trascrizione...`);
+            pushWaLog('INFO', `Vocale WA ricevuto da ${phone}, avvio trascrizione...`, { phone });
             text = await transcribeAudioMessage(msg);
           }
 
           if (!text) continue;
 
-          console.log(`Messaggio WA (${isVoice ? 'VOCALE' : 'TESTO'}) da ${phone}: "${text}"`);
+          pushWaLog('INBOUND', `Da ${contactName || phone} (${phone}): "${text}"`, { phone, contactName });
 
           const data = await forwardToAppsScript({
             action: 'whatsapp_inbound',
@@ -300,19 +314,19 @@ async function startWhatsApp() {
             source: 'baileys_bridge'
           });
 
-          console.log('Risposta Apps Script:', JSON.stringify(data));
-
           if (data && data.ok && data.autoReplyEnabled && data.reply && sock) {
             await sock.sendMessage(remoteJid, { text: String(data.reply) });
-            console.log(`Risposta inviata a ${phone}.`);
+            pushWaLog('OUTBOUND', `Risposta inviata a ${phone}: "${String(data.reply).slice(0, 140)}"`, { phone });
+          } else if (data && data.ok && !data.autoReplyEnabled) {
+            pushWaLog('INFO', `Auto-risposta OFF: nessuna risposta inviata a ${phone}.`, { phone });
           }
         } catch (errMsg) {
-          console.error('Errore gestione messaggio in ingresso:', errMsg.message);
+          pushWaLog('ERROR', 'Errore gestione messaggio in ingresso: ' + errMsg.message);
         }
       }
     });
   } catch (err) {
-    console.error('Errore avvio WhatsApp:', err.message);
+    pushWaLog('ERROR', 'Errore avvio WhatsApp: ' + err.message);
     scheduleReconnect(5000);
   } finally {
     isStartingSocket = false;
@@ -351,6 +365,18 @@ app.get('/qr', async (req, res) => {
     status: connectionStatus,
     phone: connectedPhone,
     qr: latestQr || ''
+  });
+});
+
+app.get('/logs', (req, res) => {
+  if (!checkAuth(req, res)) return;
+  const limit = Math.min(Math.max(Number(req.query.limit || 20), 1), 60);
+  res.json({
+    ok: true,
+    connected: connectionStatus === 'CONNECTED',
+    status: connectionStatus,
+    phone: connectedPhone,
+    logs: waLogs.slice(-limit)
   });
 });
 
@@ -438,6 +464,7 @@ app.post('/send', async (req, res) => {
       return res.status(400).json({ ok: false, error: 'phone e message/reply sono obbligatori' });
     }
     await sock.sendMessage(rawPhone + '@s.whatsapp.net', { text });
+    pushWaLog('OUTBOUND', `Invio manuale a ${rawPhone}: "${text.slice(0, 140)}"`, { phone: rawPhone });
     return res.json({ ok: true, phone: rawPhone });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
@@ -445,7 +472,7 @@ app.post('/send', async (req, res) => {
 });
 
 app.listen(PORT, async () => {
-  console.log('JARVIS WhatsApp Bridge attivo sulla porta ' + PORT);
+  pushWaLog('INFO', 'JARVIS WhatsApp Bridge attivo sulla porta ' + PORT);
   await restoreAuthFromAppsScript();
   startWhatsApp();
 });
