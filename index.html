@@ -3,1214 +3,1716 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>J.A.R.V.I.S // CORE OPERATIVO 3D</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>JARVIS 3D // Core Operativo</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
     :root {
-      --gold-primary: #e5b84b;
-      --gold-bright: #ffd97d;
-      --gold-dim: rgba(229, 184, 75, 0.25);
-      --gold-border: rgba(229, 184, 75, 0.35);
-      --bg-obsidian: #05060a;
-      --panel-bg: rgba(9, 11, 18, 0.72);
+      --bg: #040508;
+      --panel: rgba(11, 14, 22, 0.78);
+      --panel-strong: rgba(13, 17, 27, 0.94);
+      --border: rgba(212, 175, 55, 0.34);
+      --border-bright: rgba(243, 210, 102, 0.62);
+      --gold: #e2be4b;
+      --gold-light: #f6dc84;
+      --gold-soft: rgba(212, 175, 55, 0.14);
+      --text: #f5f6fa;
+      --muted: #98a2b8;
+      --user-bubble: linear-gradient(135deg, rgba(212, 175, 55, 0.22), rgba(212, 175, 55, 0.08));
+      --jarvis-bubble: linear-gradient(135deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
+      --act-bubble: linear-gradient(135deg, rgba(122, 162, 247, 0.18), rgba(122, 162, 247, 0.06));
+      --shadow-panel: 0 18px 46px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 236, 179, 0.12);
     }
 
-    * {
-      box-sizing: border-box;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(229, 184, 75, 0.45) rgba(255, 255, 255, 0.04);
-    }
-
-    *::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-
-    *::-webkit-scrollbar-track {
-      background: rgba(255, 255, 255, 0.03);
-      border-radius: 999px;
-    }
-
-    *::-webkit-scrollbar-thumb {
-      background: rgba(229, 184, 75, 0.45);
-      border-radius: 999px;
-    }
-
-    *::-webkit-scrollbar-thumb:hover {
-      background: rgba(255, 217, 125, 0.75);
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      margin: 0;
-      padding: 0;
-      background-color: var(--bg-obsidian);
-      color: #f3f4f6;
-      font-family: 'Inter', sans-serif;
-      overflow-x: hidden;
-      min-height: 100vh;
+      background:
+        radial-gradient(circle at 50% 32%, rgba(28, 34, 54, 0.72) 0%, rgba(7, 9, 15, 0.96) 52%, var(--bg) 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
     }
 
-    .font-display {
-      font-family: 'Orbitron', sans-serif;
-    }
-
-    .font-mono-code {
-      font-family: 'JetBrains Mono', monospace;
-    }
-
-    /* Canvas 3D a tutto schermo */
-    #jarvis-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 0;
-      display: block;
-      background: radial-gradient(circle at 50% 45%, #12100a 0%, #070910 52%, #030407 100%);
-    }
-
-    /* Vignetta atmosferica */
-    .vignette-overlay {
+    body::before {
+      content: "";
       position: fixed;
       inset: 0;
       pointer-events: none;
       z-index: 1;
-      background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(2, 3, 6, 0.78) 100%);
+      background-image:
+        linear-gradient(rgba(212, 175, 55, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(212, 175, 55, 0.03) 1px, transparent 1px);
+      background-size: 46px 46px;
+      mask-image: radial-gradient(circle at 50% 42%, black 25%, transparent 82%);
     }
 
-    /* Pannelli Glassmorphism Nero & Oro */
-    .luxury-panel {
-      background: linear-gradient(155deg, rgba(14, 17, 27, 0.80) 0%, rgba(7, 9, 15, 0.74) 100%);
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.22); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(212, 175, 55, 0.6); }
+
+    #pin-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 30%, #171d2e 0%, #05060a 78%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #pin-gate.hidden {
+      display: none;
+    }
+
+    .pin-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--panel-strong);
+      border: 1px solid var(--border-bright);
+      border-radius: 18px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.8), 0 0 35px rgba(212, 175, 55, 0.12);
+    }
+
+    .pin-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--gold-light);
+      text-shadow: 0 0 16px rgba(212, 175, 55, 0.35);
+    }
+
+    .pin-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .pin-error {
+      min-height: 18px;
+      font-size: 0.8rem;
+      color: #ff9c8a;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      filter: drop-shadow(0 0 26px rgba(212, 175, 55, 0.16));
+    }
+
+    .hud {
+      position: relative;
+      z-index: 2;
+      height: 100vh;
+      display: none;
+      grid-template-rows: auto 1fr auto;
+      padding: 16px;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .hud.unlocked {
+      display: grid;
+    }
+
+    .hud > * { pointer-events: auto; }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      border: 1px solid var(--gold-border);
-      box-shadow:
-        0 20px 50px rgba(0, 0, 0, 0.75),
-        inset 0 1px 0 rgba(255, 224, 140, 0.14),
-        0 0 28px rgba(229, 184, 75, 0.08);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 11px 18px;
+      gap: 10px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-panel);
     }
 
-    .luxury-subcard {
-      background: rgba(15, 19, 30, 0.65);
-      border: 1px solid rgba(229, 184, 75, 0.22);
-      transition: all 0.25s ease;
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
-    .luxury-subcard:hover {
-      border-color: rgba(255, 217, 125, 0.5);
-      background: rgba(20, 25, 38, 0.78);
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      font-size: 0.9rem;
+      background: linear-gradient(90deg, var(--gold-light), var(--gold), #b99124);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 22px rgba(212, 175, 55, 0.25);
     }
 
-    /* Bottone Oro Metallizzato */
-    .btn-gold-primary {
-      background: linear-gradient(135deg, #f3cb68 0%, #d4a030 55%, #b3801c 100%);
-      color: #090a0f;
+    .brand::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      transform: rotate(45deg);
+      background: var(--gold);
+      box-shadow: 0 0 12px var(--gold);
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text);
+      background: rgba(5, 7, 12, 0.62);
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(212, 175, 55, 0.26);
+      box-shadow: inset 0 0 12px rgba(212, 175, 55, 0.08);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 12px var(--gold);
+      animation: pulseDot 2.2s infinite ease-in-out;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+
+    .center-spacer {
+      min-height: 52px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      pointer-events: none;
+    }
+
+    .live-interim {
+      max-width: 720px;
+      text-align: center;
+      font-size: 0.94rem;
+      color: var(--gold-light);
+      background: rgba(8, 10, 17, 0.84);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-bright);
+      border-radius: 12px;
+      padding: 8px 16px;
+      margin-bottom: 6px;
+      opacity: 0;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.2s ease;
+    }
+
+    .live-interim.visible { opacity: 1; }
+
+    .bottom-dock {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+      max-height: 54vh;
+    }
+
+    @media (max-width: 900px) {
+      .bottom-dock { grid-template-columns: 1fr; max-height: 64vh; }
+    }
+
+    .transcript-box, .controls-panel {
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      box-shadow: var(--shadow-panel);
+    }
+
+    .controls-panel { gap: 10px; }
+
+    .box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.73rem;
       font-weight: 700;
-      border: 1px solid rgba(255, 236, 179, 0.7);
-      box-shadow: 0 6px 24px rgba(229, 184, 75, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-      transition: all 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--gold-light);
+      margin-bottom: 8px;
+      gap: 8px;
     }
 
-    .btn-gold-primary:hover {
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-right: 4px;
+    }
+
+    .msg {
+      padding: 10px 13px;
+      border-radius: 13px;
+      font-size: 0.87rem;
+      line-height: 1.44;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      white-space: pre-wrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+    }
+
+    .msg.user {
+      background: var(--user-bubble);
+      border-color: rgba(212, 175, 55, 0.42);
+      align-self: flex-end;
+      max-width: 88%;
+    }
+
+    .msg.jarvis {
+      background: var(--jarvis-bubble);
+      border-color: rgba(255, 255, 255, 0.1);
+      align-self: flex-start;
+      max-width: 94%;
+    }
+
+    .msg.action {
+      background: var(--act-bubble);
+      border-color: rgba(122, 162, 247, 0.38);
+      align-self: stretch;
+      font-size: 0.82rem;
+    }
+
+    .msg .meta {
+      font-size: 0.67rem;
+      color: var(--gold-light);
+      margin-bottom: 3px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .msg.action .meta { color: #9ab8ff; }
+
+    .qr-box {
+      margin-top: 8px;
+      background: #ffffff;
+      color: #090b10;
+      padding: 11px;
+      border-radius: 12px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: 240px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+
+    .qr-box img {
+      width: 190px;
+      height: 190px;
+      display: block;
+    }
+
+    .qr-caption {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .radio-list {
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .radio-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(212, 175, 55, 0.18);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+
+    .btn-row, .input-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(212, 175, 55, 0.2), rgba(212, 175, 55, 0.09));
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 11px;
+      font-weight: 600;
+      font-size: 0.82rem;
+      transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    button:hover {
+      background: linear-gradient(180deg, rgba(212, 175, 55, 0.32), rgba(212, 175, 55, 0.16));
+      border-color: var(--border-bright);
+      box-shadow: 0 0 16px rgba(212, 175, 55, 0.18);
       transform: translateY(-1px);
-      filter: brightness(1.07);
-      box-shadow: 0 10px 30px rgba(229, 184, 75, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.6);
     }
 
-    .btn-gold-primary:active {
+    button:active {
       transform: translateY(0);
     }
 
-    .btn-gold-primary.mic-active {
-      background: linear-gradient(135deg, #ff6b6b 0%, #dc2626 100%);
-      color: #ffffff;
-      border-color: rgba(254, 202, 202, 0.8);
-      box-shadow: 0 0 28px rgba(239, 68, 68, 0.55);
-      animation: pulseMic 1.6s infinite;
+    button.primary {
+      background: linear-gradient(135deg, #f3d266 0%, #d4af37 55%, #b88e22 100%);
+      color: #090b10;
+      border-color: #f3d266;
+      font-weight: 700;
+      box-shadow: 0 4px 18px rgba(212, 175, 55, 0.28);
+      flex: 1;
     }
 
-    @keyframes pulseMic {
-      0%, 100% { box-shadow: 0 0 18px rgba(239, 68, 68, 0.45); }
-      50% { box-shadow: 0 0 34px rgba(239, 68, 68, 0.85); }
+    button.primary:hover {
+      background: linear-gradient(135deg, #f9df83 0%, #e0ba41 55%, #c59b2b 100%);
+      box-shadow: 0 6px 22px rgba(212, 175, 55, 0.42);
     }
 
-    .btn-glass-gold {
-      background: rgba(229, 184, 75, 0.10);
-      border: 1px solid rgba(229, 184, 75, 0.34);
-      color: #f6e2a8;
-      transition: all 0.2s ease;
+    button.primary.active {
+      background: linear-gradient(135deg, #f0654e, #c93b25);
+      border-color: #ff8672;
+      color: #fff;
+      box-shadow: 0 4px 18px rgba(224, 83, 60, 0.36);
     }
 
-    .btn-glass-gold:hover {
-      background: rgba(229, 184, 75, 0.22);
-      border-color: rgba(255, 217, 125, 0.65);
-      color: #ffffff;
-      box-shadow: 0 0 16px rgba(229, 184, 75, 0.22);
+    button.toggle-on {
+      background: linear-gradient(180deg, rgba(82, 214, 129, 0.26), rgba(82, 214, 129, 0.12));
+      border-color: rgba(82, 214, 129, 0.65);
+      color: #c2f8d5;
+      box-shadow: 0 0 14px rgba(82, 214, 129, 0.14);
     }
 
-    .gold-text-gradient {
-      background: linear-gradient(90deg, #fff1c2 0%, #e5b84b 50%, #c89428 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    button.toggle-off {
+      background: linear-gradient(180deg, rgba(224, 83, 60, 0.24), rgba(224, 83, 60, 0.1));
+      border-color: rgba(224, 83, 60, 0.6);
+      color: #ffc1b6;
     }
 
-    /* Equalizzatore audio animato */
-    .eq-bar {
-      width: 3px;
-      height: 6px;
-      background: #e5b84b;
-      border-radius: 999px;
-      transition: height 0.15s ease;
+    button.danger {
+      background: rgba(224, 83, 60, 0.16);
+      border-color: rgba(224, 83, 60, 0.45);
+      color: #ffb8ac;
     }
 
-    .eq-active .eq-bar:nth-child(1) { animation: eqAnim 0.7s infinite ease-in-out 0.0s; }
-    .eq-active .eq-bar:nth-child(2) { animation: eqAnim 0.55s infinite ease-in-out 0.15s; }
-    .eq-active .eq-bar:nth-child(3) { animation: eqAnim 0.8s infinite ease-in-out 0.3s; }
-    .eq-active .eq-bar:nth-child(4) { animation: eqAnim 0.6s infinite ease-in-out 0.1s; }
-    .eq-active .eq-bar:nth-child(5) { animation: eqAnim 0.75s infinite ease-in-out 0.25s; }
-
-    @keyframes eqAnim {
-      0%, 100% { height: 4px; opacity: 0.5; }
-      50% { height: 16px; opacity: 1; }
+    button.danger:hover {
+      background: rgba(224, 83, 60, 0.3);
+      border-color: rgba(224, 83, 60, 0.7);
     }
 
-    /* Animazione ingresso messaggi */
-    @keyframes fadeSlideIn {
-      from {
-        opacity: 0;
-        transform: translateY(8px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
+    input[type="text"], input[type="password"], textarea {
+      flex: 1;
+      background: rgba(5, 7, 12, 0.58);
+      border: 1px solid rgba(212, 175, 55, 0.2);
+      border-radius: 11px;
+      padding: 8px 12px;
+      color: var(--text);
+      font-size: 0.85rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
     }
 
-    .log-entry-anim {
-      animation: fadeSlideIn 0.26s ease-out forwards;
+    input[type="text"]:focus, input[type="password"]:focus, textarea:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.14);
+    }
+
+    .sub-block {
+      border-top: 1px solid rgba(212, 175, 55, 0.18);
+      padding-top: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .rules-preview-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 92px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .rule-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(5, 7, 12, 0.48);
+      border: 1px solid rgba(212, 175, 55, 0.22);
+      border-radius: 9px;
+      padding: 6px 9px;
+      font-size: 0.78rem;
+      line-height: 1.35;
+    }
+
+    .rule-chip-text {
+      flex: 1;
+      word-break: break-word;
+    }
+
+    .rule-chip-actions {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .rule-mini-btn {
+      padding: 3px 7px;
+      font-size: 0.68rem;
+      border-radius: 6px;
+    }
+
+    .rules-empty {
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding: 4px 2px;
+    }
+
+    #rules-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9500;
+      background: rgba(3, 4, 8, 0.82);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    #rules-modal.open {
+      display: flex;
+    }
+
+    .rules-modal-card {
+      width: 100%;
+      max-width: 680px;
+      max-height: 82vh;
+      background: var(--panel-strong);
+      border: 1px solid var(--border-bright);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 26px 68px rgba(0, 0, 0, 0.8), 0 0 32px rgba(212, 175, 55, 0.14);
+    }
+
+    .rules-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(212, 175, 55, 0.18);
+      padding-bottom: 10px;
+    }
+
+    .rules-modal-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--gold-light);
+      text-transform: uppercase;
+    }
+
+    .rules-modal-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+    }
+
+    .rule-full-card {
+      background: rgba(5, 7, 12, 0.56);
+      border: 1px solid rgba(212, 175, 55, 0.2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rule-full-text {
+      font-size: 0.85rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .rule-full-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .radio-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: rgba(5, 7, 12, 0.48);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 6px 10px;
+      border-radius: 10px;
     }
   </style>
 </head>
-<body class="antialiased selection:bg-amber-400/30 selection:text-amber-100">
+<body>
+  <div id="pin-gate">
+    <form id="pin-form" class="pin-card">
+      <div class="pin-title">J.A.R.V.I.S // ACCESSO RISERVATO</div>
+      <p class="pin-sub">Inserisci il PIN di sicurezza per sbloccare il Core Operativo.</p>
+      <input
+        type="password"
+        id="pin-input"
+        placeholder="Inserisci PIN"
+        autocomplete="current-password"
+        required
+      />
+      <div id="pin-error" class="pin-error"></div>
+      <button type="submit" class="primary">Sblocca</button>
+    </form>
+  </div>
 
-  <!-- Scena 3D Three.js -->
-  <canvas id="jarvis-canvas"></canvas>
-  <div class="vignette-overlay"></div>
-
-  <!-- Contenitore Principale HUD -->
-  <div class="relative z-10 min-h-screen flex flex-col justify-between p-3 sm:p-5 lg:p-6 max-w-[1680px] mx-auto gap-4">
-
-    <!-- HEADER SUPERIORE -->
-    <header class="luxury-panel rounded-2xl px-4 py-3 sm:px-6 sm:py-3.5 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3.5">
-        <!-- Emblema reattore miniaturizzato -->
-        <div class="relative w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-400/40 flex items-center justify-center shadow-[0_0_20px_rgba(229,184,75,0.25)]">
-          <div class="w-5 h-5 rounded-full border-2 border-amber-300 flex items-center justify-center animate-spin" style="animation-duration: 9s;">
-            <div class="w-2 h-2 rounded-full bg-amber-300 shadow-[0_0_10px_#ffd97d]"></div>
-          </div>
-        </div>
-        <div>
-          <h1 class="font-display text-sm sm:text-lg lg:text-xl font-bold tracking-[0.18em] gold-text-gradient uppercase">
-            J.A.R.V.I.S // CORE OPERATIVO
-          </h1>
-          <div class="flex items-center gap-2 text-[11px] sm:text-xs text-amber-200/65 tracking-widest uppercase">
-            <span>ARTSOFTWARE 2022</span>
-            <span class="text-amber-400/50">•</span>
-            <span>NEURAL BRIDGE 3D</span>
-          </div>
-        </div>
+  <div id="rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
+    <div class="rules-modal-card">
+      <div class="rules-modal-header">
+        <div class="rules-modal-title" id="rules-modal-title">Regole &amp; Pagamenti Impostati</div>
+        <button type="button" id="close-rules-modal-btn" style="padding: 5px 10px; font-size: 0.74rem;">Chiudi</button>
       </div>
-
-      <!-- Telemetria centrale compatta (visibile su desktop) -->
-      <div class="hidden xl:flex items-center gap-6 px-5 py-1.5 rounded-xl bg-black/35 border border-amber-500/20 text-xs">
-        <div class="flex items-center gap-2">
-          <span class="text-gray-400">GROQ ENGINE:</span>
-          <span class="font-mono-code text-amber-300 font-medium">gpt-oss-20b</span>
-        </div>
-        <span class="text-amber-500/30">|</span>
-        <div class="flex items-center gap-2">
-          <span class="text-gray-400">SESSIONE APPS SCRIPT:</span>
-          <span class="font-mono-code text-emerald-400 font-medium">53 FILE SYNC</span>
-        </div>
-        <span class="text-amber-500/30">|</span>
-        <div class="flex items-center gap-2">
-          <span class="text-gray-400">CORE LOAD:</span>
-          <span id="core-load-text" class="font-mono-code text-amber-200">18%</span>
-        </div>
+      <div class="rules-modal-list" id="rules-modal-list"></div>
+      <div class="input-row">
+        <input type="text" id="modal-new-rule-input" placeholder="Aggiungi una nuova regola o dato pagamento..." autocomplete="off" />
+        <button type="button" id="modal-add-rule-btn">Aggiungi</button>
       </div>
+    </div>
+  </div>
 
-      <!-- Controlli Stato & Blocca PIN -->
-      <div class="flex items-center gap-2.5 sm:gap-3 ml-auto sm:ml-0">
-        <div id="status-pill" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-black/45 border border-amber-400/30 text-xs sm:text-sm font-medium text-amber-100">
-          <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
-          <span id="status-label">Pronto</span>
+  <div id="canvas-container"></div>
+  <audio id="radio-player" crossorigin="anonymous"></audio>
+
+  <div class="hud" id="hud">
+    <header>
+      <div class="brand">J.A.R.V.I.S // CORE OPERATIVO</div>
+      <div class="header-right">
+        <button type="button" id="lock-btn" style="padding: 5px 10px; font-size: 0.74rem;">Blocca PIN</button>
+        <div class="status-pill">
+          <span class="dot"></span>
+          <span id="status-text">Pronto</span>
         </div>
-
-        <button id="btn-lock-pin" type="button" class="btn-glass-gold px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 cursor-pointer">
-          <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
-          </svg>
-          <span>Blocca PIN</span>
-        </button>
       </div>
     </header>
 
-    <!-- AREA OPERATIVA PRINCIPALE: Pannello Sinistro + Spazio Core 3D + Pannello Destro -->
-    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-end flex-1 my-auto">
-
-      <!-- PANNELLO SINISTRO: LOG & AZIONI ESEGUITE -->
-      <section class="lg:col-span-5 xl:col-span-4 luxury-panel rounded-2xl p-4 sm:p-5 flex flex-col h-[460px] sm:h-[520px] lg:h-[600px]">
-        <div class="flex items-center justify-between pb-3 mb-3 border-b border-amber-500/20">
-          <div class="flex items-center gap-2.5">
-            <span class="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#e5b84b]"></span>
-            <h2 class="font-display text-xs sm:text-sm font-semibold tracking-[0.14em] text-amber-200 uppercase">
-              LOG &amp; AZIONI ESEGUITE
-            </h2>
-          </div>
-          <button id="btn-clear-logs" type="button" class="btn-glass-gold px-3 py-1 rounded-lg text-xs font-medium cursor-pointer">
-            Pulisci
-          </button>
-        </div>
-
-        <!-- Feed Log Scorrevole -->
-        <div id="log-feed" class="flex-1 overflow-y-auto pr-1.5 space-y-3">
-          <!-- Popolato via JS -->
-        </div>
-
-        <!-- Footer informatico del log -->
-        <div class="pt-3 mt-3 border-t border-amber-500/15 flex items-center justify-between text-[11px] text-gray-400">
-          <span id="log-counter">5 eventi registrati</span>
-          <span class="font-mono-code text-amber-300/75">LIVE STREAM • RENDER BRIDGE</span>
-        </div>
-      </section>
-
-      <!-- SPAZIO CENTRALE OLOGRAFICO (Interazione rapida sul Core 3D) -->
-      <div class="hidden lg:flex lg:col-span-2 xl:col-span-4 flex-col items-center justify-end pb-4 pointer-events-none select-none">
-        <div class="px-4 py-2 rounded-full bg-black/40 backdrop-blur-md border border-amber-400/25 text-[11px] tracking-[0.2em] uppercase text-amber-200/80 flex items-center gap-2 shadow-[0_0_25px_rgba(229,184,75,0.12)]">
-          <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
-          <span id="core-hud-caption">NUCLEO NEURALE ATTIVO</span>
-        </div>
-      </div>
-
-      <!-- PANNELLO DESTRO: CONTROLLI & REGOLE -->
-      <section class="lg:col-span-5 xl:col-span-4 luxury-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between h-auto lg:h-[600px] gap-3.5">
-
-        <!-- Blocco Controlli Vocali e Azioni Rapide -->
-        <div class="space-y-2.5">
-          <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
-            <button id="btn-mic" type="button" class="btn-gold-primary flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer">
-              <svg id="mic-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
-              </svg>
-              <span id="mic-label">Avvia Microfono</span>
-            </button>
-
-            <button id="btn-mute" type="button" class="btn-glass-gold py-2.5 px-3 rounded-xl text-xs font-semibold cursor-pointer">
-              Zittisci
-            </button>
-
-            <button id="btn-auto-email" type="button" class="btn-glass-gold py-2.5 px-3 rounded-xl text-xs font-semibold cursor-pointer">
-              Auto-Email
-            </button>
-          </div>
-
-          <!-- Controlli WhatsApp Bridge -->
-          <div class="grid grid-cols-2 gap-2">
-            <button id="btn-open-qr" type="button" class="btn-glass-gold py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer">
-              <svg class="w-4 h-4 text-amber-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
-              </svg>
-              <span>Collega WhatsApp (QR)</span>
-            </button>
-
-            <button id="btn-toggle-wa" type="button" class="py-2 px-3 rounded-xl text-xs font-semibold border transition-all flex items-center justify-center gap-2 cursor-pointer bg-rose-950/55 border-rose-500/45 text-rose-200 hover:bg-rose-900/65">
-              <span id="wa-toggle-dot" class="w-2 h-2 rounded-full bg-rose-400"></span>
-              <span id="wa-toggle-text">Risposte WA: OFF</span>
-            </button>
-          </div>
-
-          <!-- Barra Input Comando Diretto -->
-          <div class="flex items-center gap-2">
-            <input
-              id="command-input"
-              type="text"
-              placeholder="Scrivi un comando a JARVIS..."
-              class="flex-1 bg-black/50 border border-amber-500/30 focus:border-amber-300 focus:outline-none focus:ring-1 focus:ring-amber-300/40 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-gray-100 placeholder-gray-400 transition-all"
-            />
-            <button id="btn-run-command" type="button" class="btn-glass-gold px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer">
-              Esegui
-            </button>
-          </div>
-        </div>
-
-        <!-- Sezione REGOLE & PAGAMENTI -->
-        <div class="flex-1 flex flex-col min-h-0 border-t border-amber-500/20 pt-3">
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-display font-semibold tracking-wider text-amber-200 uppercase">REGOLE &amp; PAGAMENTI</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span id="rules-count-badge" class="text-[11px] font-mono-code px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-amber-200">
-                13 REGOLE
-              </span>
-              <button id="btn-expand-rules" type="button" class="btn-glass-gold px-2.5 py-0.5 rounded-lg text-[11px] font-medium cursor-pointer">
-                Espandi
-              </button>
-            </div>
-          </div>
-
-          <!-- Form Aggiunta Nuova Regola -->
-          <div class="flex items-center gap-2 mb-2.5">
-            <input
-              id="rule-input"
-              type="text"
-              placeholder="Es. Link pagamento carta: https://..."
-              class="flex-1 bg-black/45 border border-amber-500/25 focus:border-amber-300 focus:outline-none rounded-xl px-3 py-1.5 text-xs text-gray-100 placeholder-gray-400"
-            />
-            <button id="btn-save-rule" type="button" class="btn-gold-primary px-3.5 py-1.5 rounded-xl text-xs cursor-pointer">
-              Salva
-            </button>
-          </div>
-
-          <!-- Lista Regole Salvate -->
-          <div id="rules-list" class="flex-1 overflow-y-auto pr-1 space-y-2 max-h-[195px] lg:max-h-none">
-            <!-- Popolato via JS -->
-          </div>
-        </div>
-
-        <!-- Barra Inferiore Radio / Sintetizzatore Ambientale -->
-        <div class="pt-2.5 border-t border-amber-500/20 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5">
-            <div id="radio-eq" class="flex items-end gap-1 h-4 px-1">
-              <span class="eq-bar"></span>
-              <span class="eq-bar"></span>
-              <span class="eq-bar"></span>
-              <span class="eq-bar"></span>
-              <span class="eq-bar"></span>
-            </div>
-            <span id="radio-status-text" class="text-xs text-gray-300 font-medium">Radio: spenta</span>
-          </div>
-
-          <button id="btn-toggle-radio" type="button" class="btn-glass-gold px-3 py-1 rounded-lg text-xs font-medium cursor-pointer">
-            Attiva Radio
-          </button>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <!-- MODALE QR CODE WHATSAPP 3D / GLASSMORPHISM -->
-  <div id="qr-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
-    <div class="luxury-panel rounded-3xl max-w-md w-full p-6 relative border border-amber-400/50 shadow-[0_0_60px_rgba(229,184,75,0.25)]">
-      <div class="flex items-center justify-between pb-3 mb-4 border-b border-amber-500/25">
-        <div>
-          <h3 class="font-display text-sm sm:text-base font-bold tracking-wider gold-text-gradient uppercase">
-            BRIDGE WHATSAPP // QR PAIRING
-          </h3>
-          <p class="text-xs text-gray-400 mt-0.5">Sincronizzazione Baileys Multi-Device</p>
-        </div>
-        <button id="btn-close-qr" type="button" class="w-8 h-8 rounded-xl bg-white/5 hover:bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-200 cursor-pointer">
-          ✕
-        </button>
-      </div>
-
-      <div class="flex flex-col items-center text-center space-y-4">
-        <!-- Cornice QR Code stilizzata -->
-        <div class="relative p-4 rounded-2xl bg-gradient-to-b from-amber-300/20 to-amber-500/5 border border-amber-300/50 shadow-[0_0_30px_rgba(229,184,75,0.2)]">
-          <div class="bg-[#0b0d14] p-3 rounded-xl border border-amber-400/30">
-            <canvas id="qr-canvas" width="210" height="210" class="rounded-lg block"></canvas>
-          </div>
-          <span class="mt-2 inline-block font-mono-code text-[11px] text-amber-300">
-            NUMERO ATTIVO: +39 355 683 291 928
-          </span>
-        </div>
-
-        <p class="text-xs text-gray-300 leading-relaxed">
-          Apri <strong class="text-amber-200">WhatsApp &gt; Dispositivi collegati &gt; Collega un dispositivo</strong> e inquadra il codice, oppure rigenera le chiavi di sessione se necessario.
-        </p>
-
-        <div class="grid grid-cols-2 gap-2.5 w-full pt-1">
-          <button id="btn-regenerate-qr" type="button" class="btn-glass-gold py-2.5 px-3 rounded-xl text-xs font-semibold cursor-pointer">
-            Rigenera QR (/reset-qr)
-          </button>
-          <button id="btn-simulate-scan" type="button" class="btn-gold-primary py-2.5 px-3 rounded-xl text-xs cursor-pointer">
-            Conferma Connessione
-          </button>
-        </div>
-      </div>
+    <div class="center-spacer">
+      <div class="live-interim" id="interim-box"></div>
     </div>
-  </div>
 
-  <!-- OVERLAY BLOCCO PIN -->
-  <div id="pin-overlay" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#030408]/90 backdrop-blur-xl">
-    <div class="luxury-panel rounded-3xl max-w-sm w-full p-6 text-center space-y-4 border border-amber-400/45">
-      <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center shadow-[0_0_25px_rgba(229,184,75,0.25)]">
-        <svg class="w-7 h-7 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
-        </svg>
+    <div class="bottom-dock">
+      <div class="transcript-box">
+        <div class="box-header">
+          <span>Log &amp; Azioni Eseguite</span>
+          <button id="clear-btn" style="padding: 4px 10px; font-size: 0.7rem;">Pulisci</button>
+        </div>
+        <div class="messages" id="messages"></div>
       </div>
-      <div>
-        <h3 class="font-display text-base font-bold tracking-widest gold-text-gradient uppercase">CORE BLOCCATO</h3>
-        <p class="text-xs text-gray-400 mt-1">Inserisci il PIN operativo per sbloccare la console (es. 1212)</p>
-      </div>
-      <input
-        id="pin-input"
-        type="password"
-        maxlength="8"
-        placeholder="••••"
-        class="w-full text-center tracking-[0.5em] font-mono-code text-lg bg-black/60 border border-amber-400/40 focus:border-amber-300 focus:outline-none rounded-xl py-2.5 text-amber-200"
-      />
-      <p id="pin-error" class="text-xs text-rose-400 hidden">PIN non valido. Riprova (default: 1212).</p>
-      <button id="btn-unlock-pin" type="button" class="btn-gold-primary w-full py-2.5 rounded-xl text-xs sm:text-sm cursor-pointer">
-        Sblocca Sistema
-      </button>
-    </div>
-  </div>
 
-  <!-- MODALE ESPANSIONE REGOLE -->
-  <div id="rules-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
-    <div class="luxury-panel rounded-3xl max-w-2xl w-full p-6 flex flex-col max-h-[85vh] border border-amber-400/45">
-      <div class="flex items-center justify-between pb-3 mb-4 border-b border-amber-500/25">
-        <h3 class="font-display text-sm sm:text-base font-bold tracking-wider gold-text-gradient uppercase">
-          ARCHIVIO COMPLETO REGOLE &amp; PAGAMENTI
-        </h3>
-        <button id="btn-close-rules-modal" type="button" class="w-8 h-8 rounded-xl bg-white/5 hover:bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-200 cursor-pointer">
-          ✕
-        </button>
+      <div class="controls-panel">
+        <div class="btn-row">
+          <button id="mic-btn" class="primary">Avvia Microfono</button>
+          <button id="stop-tts-btn">Zittisci</button>
+          <button id="mail-auto-btn">Auto-Email</button>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" id="wa-qr-btn">Collega WhatsApp (QR)</button>
+          <button type="button" id="wa-auto-toggle-btn" class="toggle-on">Risposte WA: ON</button>
+        </div>
+
+        <form class="input-row" id="text-form">
+          <input type="text" id="text-input" placeholder="Scrivi un comando a JARVIS..." autocomplete="off" />
+          <button type="submit">Esegui</button>
+        </form>
+
+        <div class="radio-bar">
+          <span id="radio-status">Radio: spenta</span>
+          <button type="button" id="stop-radio-btn" style="padding: 4px 10px; font-size: 0.72rem;">Stop Radio</button>
+        </div>
+
+        <div class="sub-block">
+          <div class="box-header" style="margin-bottom: 0;">
+            <span>Regole &amp; Pagamenti</span>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span id="rules-count" style="color: var(--muted); font-weight: 600;">0 regole</span>
+              <button type="button" id="expand-rules-btn" style="padding: 3px 9px; font-size: 0.68rem;">Espandi</button>
+            </div>
+          </div>
+          <div class="input-row">
+            <input type="text" id="teach-input" placeholder="Es. per i pagamenti chiedi..." autocomplete="off" />
+            <button type="button" id="teach-btn">Salva</button>
+          </div>
+          <div class="rules-preview-list" id="rules-preview-list"></div>
+        </div>
       </div>
-      <div id="rules-modal-list" class="flex-1 overflow-y-auto space-y-2.5 pr-1"></div>
     </div>
   </div>
 
   <script>
-    // =========================================================
-    // 1. STATO APPLICATIVO INIZIALE
-    // =========================================================
-    const state = {
-      waAutoReply: false,
-      micActive: false,
-      autoEmail: true,
-      radioPlaying: false,
-      corePulse: 0, // picco reattivo del nucleo 3D (0..1)
-      logs: [
-        {
-          role: 'AZIONE',
-          text: 'WhatsApp collegato (355683291928) • Sessione salvata su Apps Script (53 file).',
-          time: '16:01'
-        },
-        {
-          role: 'JARVIS',
-          text: 'Core operativo inizializzato in modalità 3D ad alta precisione. Motore Groq attivo su openai/gpt-oss-20b (max_tokens: 600).',
-          time: '16:02'
-        },
-        {
-          role: 'TU',
-          text: 'Verifica configurazione pagamenti e risposte automatiche.',
-          time: '16:04'
-        },
-        {
-          role: 'JARVIS',
-          text: 'Regole pagamenti sincronizzate: IBAN Postepay Evolution e link attivazione carta pronti. Risposte automatiche WhatsApp attualmente su OFF.',
-          time: '16:04'
-        }
-      ],
-      rules: [
-        {
-          id: 1,
-          text: 'Art Software 2022 sviluppa soluzioni AI su misura per 8 settori (ristoranti, studi dentistici, centri estetici, immobiliare, e-commerce, ecc.) configurabili tramite form online.'
-        },
-        {
-          id: 2,
-          text: 'Orari di apertura: dal lunedì al venerdì, 9:00 – 19:30, con pausa pranzo dalle 13:00 – 14:30.'
-        },
-        {
-          id: 3,
-          text: 'Link pagamento carta: https://www.artsoftware2022.it/attivazione.html — inviare automaticamente quando il cliente chiede di pagare con carta o richiede il link di attivazione.'
-        },
-        {
-          id: 4,
-          text: 'IBAN: Christian Sena : IT02N3608105138281081381148 POSTEPAY EVOLUTION — usare questo metodo per pagamenti tramite bonifico o ricarica.'
-        },
-        {
-          id: 5,
-          text: 'Prenotazioni: fissare gli appuntamenti direttamente su Google Calendar verificando prima gli slot liberi.'
-        }
-      ]
+    const API_URL = 'https://script.google.com/macros/s/AKfycbyk_O-3kWrYS7zeA8F25JxQLGg66F2IpH7g7hZevVqpu876cKrT8aqpCs3l75VlJMbn/exec';
+    const WA_SERVER_BASE_URL = 'https://jarvisss-6y3m.onrender.com';
+    const PIN_STORAGE_KEY = 'jarvis_auth_pin_session';
+
+    const RADIO_STREAMS = {
+      lofi: 'https://streams.fluxfm.de/Chillhop/mp3-128/streams.fluxfm.de/',
+      jazz: 'https://streams.fluxfm.de/jazz/mp3-128/streams.fluxfm.de/',
+      rock: 'https://streams.fluxfm.de/rock/mp3-128/streams.fluxfm.de/',
+      chill: 'https://streams.fluxfm.de/Ambient/mp3-128/streams.fluxfm.de/'
     };
 
-    // =========================================================
-    // 2. SCENA 3D INTERATTIVA (THREE.JS - NUCLEO NERO & ORO)
-    // =========================================================
-    let scene, camera, renderer;
-    let coreGroup, outerGeoMesh, innerCoreMesh, innerGlowSprite;
-    let ring1, ring2, ring3, particleSystem;
-    let mouseX = 0, mouseY = 0;
-    let targetCamX = 0, targetCamY = 0;
+    const pinGateEl = document.getElementById('pin-gate');
+    const pinFormEl = document.getElementById('pin-form');
+    const pinInputEl = document.getElementById('pin-input');
+    const pinErrorEl = document.getElementById('pin-error');
+    const hudEl = document.getElementById('hud');
+    const lockBtnEl = document.getElementById('lock-btn');
+
+    let currentAuthPin = (sessionStorage.getItem(PIN_STORAGE_KEY) || '').trim();
+
+    function lockDashboard(msg = '') {
+      currentAuthPin = '';
+      sessionStorage.removeItem(PIN_STORAGE_KEY);
+      hudEl.classList.remove('unlocked');
+      pinGateEl.classList.remove('hidden');
+      pinErrorEl.textContent = msg;
+      pinInputEl.value = '';
+      setTimeout(() => pinInputEl.focus(), 50);
+    }
+
+    function unlockDashboard(pin) {
+      currentAuthPin = String(pin || '').trim();
+      sessionStorage.setItem(PIN_STORAGE_KEY, currentAuthPin);
+      pinErrorEl.textContent = '';
+      pinGateEl.classList.add('hidden');
+      hudEl.classList.add('unlocked');
+      syncRulesFromServer();
+    }
+
+    async function verifyPin(pin) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'verify_auth', authKey: pin })
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    }
+
+    pinFormEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const candidate = pinInputEl.value.trim();
+      if (!candidate) return;
+      pinErrorEl.textContent = 'Verifica in corso...';
+      try {
+        const data = await verifyPin(candidate);
+        if (data && data.ok) {
+          unlockDashboard(candidate);
+        } else {
+          pinErrorEl.textContent = (data && data.error) || 'PIN non valido.';
+        }
+      } catch (err) {
+        pinErrorEl.textContent = 'Errore di rete: ' + err.message;
+      }
+    });
+
+    lockBtnEl.addEventListener('click', () => lockDashboard('Sessione bloccata.'));
+
+    (async function initPinGate() {
+      if (!currentAuthPin) {
+        lockDashboard('');
+        return;
+      }
+      try {
+        const data = await verifyPin(currentAuthPin);
+        if (data && data.ok) {
+          unlockDashboard(currentAuthPin);
+        } else {
+          lockDashboard('PIN non valido o scaduto.');
+        }
+      } catch (_) {
+        lockDashboard('');
+      }
+    })();
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x040508, 0.055);
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 0.35, 5.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    const coreGroup = new THREE.Group();
+    coreGroup.position.y = 0.45;
+    scene.add(coreGroup);
+
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xe2be4b, wireframe: true, transparent: true, opacity: 0.78 });
+    const coreMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.32, 3), coreMat);
+    coreGroup.add(coreMesh);
+
+    const coreGlowShell = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.18, 2),
+      new THREE.MeshBasicMaterial({ color: 0xd4af37, transparent: true, opacity: 0.08 })
+    );
+    coreGroup.add(coreGlowShell);
+
+    const innerMat = new THREE.MeshBasicMaterial({ color: 0xfff2c2, wireframe: true, transparent: true, opacity: 0.62 });
+    const innerMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 2), innerMat);
+    coreGroup.add(innerMesh);
+
+    const heartMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffe48f, transparent: true, opacity: 0.75 })
+    );
+    coreGroup.add(heartMesh);
+
+    const ring1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.92, 0.018, 16, 128),
+      new THREE.MeshBasicMaterial({ color: 0xf3d266, transparent: true, opacity: 0.58 })
+    );
+    ring1.rotation.x = Math.PI / 2.8;
+    coreGroup.add(ring1);
+
+    const ring2 = new THREE.Mesh(
+      new THREE.TorusGeometry(2.24, 0.013, 16, 128),
+      new THREE.MeshBasicMaterial({ color: 0x8ea4d2, transparent: true, opacity: 0.42 })
+    );
+    ring2.rotation.y = Math.PI / 3.6;
+    ring2.rotation.x = -Math.PI / 5;
+    coreGroup.add(ring2);
+
+    const ring3 = new THREE.Mesh(
+      new THREE.TorusGeometry(2.58, 0.01, 16, 128),
+      new THREE.MeshBasicMaterial({ color: 0xd4af37, transparent: true, opacity: 0.3 })
+    );
+    ring3.rotation.x = Math.PI / 2.1;
+    ring3.rotation.y = Math.PI / 6;
+    coreGroup.add(ring3);
+
+    const orbitNodes = new THREE.Group();
+    const nodeGeo = new THREE.OctahedronGeometry(0.055, 0);
+    const nodeMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.9 });
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2;
+      const node = new THREE.Mesh(nodeGeo, nodeMat);
+      node.position.set(Math.cos(angle) * 2.24, Math.sin(angle) * 2.24, 0);
+      orbitNodes.add(node);
+    }
+    ring2.add(orbitNodes);
+
+    const particleCount = 650;
+    const positions = new Float32Array(particleCount * 3);
+    for (let i = 0; i < particleCount; i++) {
+      const radius = 2.6 + Math.random() * 2.8;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos((Math.random() * 2) - 1);
+      positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+      positions[i * 3 + 2] = radius * Math.cos(phi);
+    }
+    const particlesGeo = new THREE.BufferGeometry();
+    particlesGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const particles = new THREE.Points(
+      particlesGeo,
+      new THREE.PointsMaterial({ color: 0xe6c353, size: 0.036, transparent: true, opacity: 0.72 })
+    );
+    scene.add(particles);
+
+    let pointerX = 0, pointerY = 0;
+    window.addEventListener('mousemove', (e) => {
+      pointerX = (e.clientX / window.innerWidth - 0.5) * 0.45;
+      pointerY = (e.clientY / window.innerHeight - 0.5) * 0.32;
+    });
+
+    let aiState = 'IDLE';
     const clock = new THREE.Clock();
 
-    function createRadialGlowTexture() {
-      const size = 256;
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      const grad = ctx.createRadialGradient(size / 2, size / 2, 4, size / 2, size / 2, size / 2);
-      grad.addColorStop(0, 'rgba(255, 240, 185, 1)');
-      grad.addColorStop(0.25, 'rgba(229, 184, 75, 0.75)');
-      grad.addColorStop(0.6, 'rgba(180, 120, 20, 0.18)');
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, size, size);
-      return new THREE.CanvasTexture(canvas);
-    }
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      const t = clock.getElapsedTime();
+      let speed = 0.28, pulseAmp = 0.045, pulseFreq = 2.1;
 
-    function initThreeScene() {
-      const canvas = document.getElementById('jarvis-canvas');
-      scene = new THREE.Scene();
-      scene.fog = new THREE.FogExp2(0x05060a, 0.032);
-
-      camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
-      camera.position.set(0, 0.15, 9.2);
-
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.setSize(window.innerWidth, window.innerHeight);
-
-      // Luci
-      const ambientLight = new THREE.AmbientLight(0xffe6a3, 0.55);
-      scene.add(ambientLight);
-
-      const pointLight1 = new THREE.PointLight(0xffd97d, 2.4, 30);
-      pointLight1.position.set(4, 5, 6);
-      scene.add(pointLight1);
-
-      const pointLight2 = new THREE.PointLight(0xb87d14, 1.5, 25);
-      pointLight2.position.set(-5, -4, 4);
-      scene.add(pointLight2);
-
-      // Gruppo principale del nucleo olografico
-      coreGroup = new THREE.Group();
-      coreGroup.position.set(0, 0.15, 0);
-      scene.add(coreGroup);
-
-      // 1. Sfera Geodetica Wireframe Esterna (Oro brillante)
-      const geoOuter = new THREE.IcosahedronGeometry(2.05, 2);
-      const matOuter = new THREE.MeshBasicMaterial({
-        color: 0xe5b84b,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.34
-      });
-      outerGeoMesh = new THREE.Mesh(geoOuter, matOuter);
-      coreGroup.add(outerGeoMesh);
-
-      // Vertici luminosi sulla sfera geodetica
-      const pointsMat = new THREE.PointsMaterial({
-        color: 0xffe49e,
-        size: 0.055,
-        transparent: true,
-        opacity: 0.85
-      });
-      const geoPoints = new THREE.Points(geoOuter, pointsMat);
-      coreGroup.add(geoPoints);
-
-      // 2. Nucleo Energetico Centrale Pulsante
-      const geoInner = new THREE.OctahedronGeometry(0.92, 2);
-      const matInner = new THREE.MeshStandardMaterial({
-        color: 0xffd269,
-        emissive: 0xc98a18,
-        emissiveIntensity: 1.1,
-        metalness: 0.85,
-        roughness: 0.2,
-        wireframe: false
-      });
-      innerCoreMesh = new THREE.Mesh(geoInner, matInner);
-      coreGroup.add(innerCoreMesh);
-
-      // Alone energetico centrale (Sprite)
-      const glowTex = createRadialGlowTexture();
-      const spriteMat = new THREE.SpriteMaterial({
-        map: glowTex,
-        color: 0xffd97d,
-        transparent: true,
-        opacity: 0.78,
-        blending: THREE.AdditiveBlending
-      });
-      innerGlowSprite = new THREE.Sprite(spriteMat);
-      innerGlowSprite.scale.set(4.6, 4.6, 1);
-      coreGroup.add(innerGlowSprite);
-
-      // 3. Anelli Orbitali Giroscopici Inclinati
-      function createOrbitalRing(radius, tube, color, opacity) {
-        const geom = new THREE.TorusGeometry(radius, tube, 16, 120);
-        const mat = new THREE.MeshBasicMaterial({
-          color,
-          transparent: true,
-          opacity
-        });
-        return new THREE.Mesh(geom, mat);
+      if (aiState === 'LISTENING') {
+        speed = 0.7; pulseAmp = 0.12; pulseFreq = 6.0;
+        coreMat.color.setHex(0x52d681);
+        heartMesh.material.color.setHex(0x98f5b8);
+      } else if (aiState === 'THINKING') {
+        speed = 1.45; pulseAmp = 0.095; pulseFreq = 9.0;
+        coreMat.color.setHex(0x7aa2f7);
+        heartMesh.material.color.setHex(0xb8ceff);
+      } else if (aiState === 'SPEAKING') {
+        speed = 0.9; pulseAmp = 0.16; pulseFreq = 11.0;
+        coreMat.color.setHex(0xf3d266);
+        heartMesh.material.color.setHex(0xfff4c2);
+      } else {
+        coreMat.color.setHex(0xe2be4b);
+        heartMesh.material.color.setHex(0xffe48f);
       }
 
-      ring1 = createOrbitalRing(2.65, 0.016, 0xffd97d, 0.65);
-      ring1.rotation.set(Math.PI * 0.36, Math.PI * 0.14, 0);
-      coreGroup.add(ring1);
+      const scale = 1 + Math.sin(t * pulseFreq) * pulseAmp;
+      const heartScale = 1 + Math.cos(t * pulseFreq * 1.3) * (pulseAmp * 1.4);
+      coreMesh.scale.set(scale, scale, scale);
+      coreGlowShell.scale.set(scale * 0.96, scale * 0.96, scale * 0.96);
+      heartMesh.scale.set(heartScale, heartScale, heartScale);
 
-      ring2 = createOrbitalRing(3.15, 0.012, 0xd49b2a, 0.45);
-      ring2.rotation.set(-Math.PI * 0.28, Math.PI * 0.25, 0.3);
-      coreGroup.add(ring2);
+      coreMesh.rotation.y += 0.005 * speed;
+      coreMesh.rotation.x += 0.0022 * speed;
+      innerMesh.rotation.y -= 0.011 * speed;
+      innerMesh.rotation.z += 0.0065 * speed;
+      ring1.rotation.z += 0.0045 * speed;
+      ring2.rotation.z -= 0.0055 * speed;
+      ring3.rotation.y += 0.0035 * speed;
+      particles.rotation.y = t * 0.032;
+      particles.rotation.x = Math.sin(t * 0.15) * 0.08;
 
-      ring3 = createOrbitalRing(3.65, 0.009, 0xffe9ad, 0.28);
-      ring3.rotation.set(Math.PI * 0.45, -Math.PI * 0.18, -0.2);
-      coreGroup.add(ring3);
-
-      // 4. Particelle Dorate Fluttuanti nello Spazio
-      const particleCount = 420;
-      const positions = new Float32Array(particleCount * 3);
-      for (let i = 0; i < particleCount; i++) {
-        const r = 4.2 + Math.random() * 11;
-        const theta = Math.random() * Math.PI * 2;
-        const phi = Math.acos(2 * Math.random() - 1);
-        positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-        positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta) * 0.65;
-        positions[i * 3 + 2] = r * Math.cos(phi);
-      }
-      const pGeom = new THREE.BufferGeometry();
-      pGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      const pMat = new THREE.PointsMaterial({
-        color: 0xf3cb68,
-        size: 0.048,
-        transparent: true,
-        opacity: 0.65,
-        blending: THREE.AdditiveBlending
-      });
-      particleSystem = new THREE.Points(pGeom, pMat);
-      scene.add(particleSystem);
-
-      // Eventi resize & parallasse mouse
-      window.addEventListener('resize', onWindowResize);
-      window.addEventListener('mousemove', (e) => {
-        mouseX = (e.clientX / window.innerWidth) * 2 - 1;
-        mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
-      });
-      window.addEventListener('touchmove', (e) => {
-        if (e.touches && e.touches[0]) {
-          mouseX = (e.touches[0].clientX / window.innerWidth) * 2 - 1;
-          mouseY = -(e.touches[0].clientY / window.innerHeight) * 2 + 1;
-        }
-      }, { passive: true });
-    }
-
-    function onWindowResize() {
-      if (!camera || !renderer) return;
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    }
-
-    function triggerCoreActivity(intensity = 1.0) {
-      state.corePulse = Math.min(1.4, Math.max(state.corePulse, intensity));
-      const loadEl = document.getElementById('core-load-text');
-      if (loadEl) {
-        loadEl.textContent = Math.round(35 + state.corePulse * 48) + '%';
-        setTimeout(() => {
-          if (!state.micActive) loadEl.textContent = '18%';
-        }, 1400);
-      }
-    }
-
-    function animate() {
-      requestAnimationFrame(animate);
-      const elapsed = clock.getElapsedTime();
-
-      // Decadimento fluido impulso reattivo
-      const targetFloor = state.micActive ? 0.75 : 0;
-      state.corePulse += (targetFloor - state.corePulse) * 0.04;
-
-      const speedBoost = 1 + state.corePulse * 2.8;
-
-      // Rotazione nucleo e anelli
-      outerGeoMesh.rotation.y += 0.0032 * speedBoost;
-      outerGeoMesh.rotation.x += 0.0014 * speedBoost;
-
-      innerCoreMesh.rotation.y -= 0.009 * speedBoost;
-      innerCoreMesh.rotation.z += 0.006 * speedBoost;
-
-      // Pulsazione nucleo
-      const pulseScale = 1 + Math.sin(elapsed * 2.8) * 0.05 + state.corePulse * 0.22;
-      innerCoreMesh.scale.set(pulseScale, pulseScale, pulseScale);
-      innerCoreMesh.material.emissiveIntensity = 1.0 + Math.sin(elapsed * 3.2) * 0.25 + state.corePulse * 1.4;
-
-      const glowScale = 4.5 + Math.sin(elapsed * 2.5) * 0.35 + state.corePulse * 1.8;
-      innerGlowSprite.scale.set(glowScale, glowScale, 1);
-      innerGlowSprite.material.opacity = Math.min(1, 0.72 + state.corePulse * 0.28);
-
-      // Anelli giroscopici
-      ring1.rotation.z += 0.0065 * speedBoost;
-      ring1.rotation.x = Math.PI * 0.36 + Math.sin(elapsed * 0.7) * 0.08;
-
-      ring2.rotation.z -= 0.0048 * speedBoost;
-      ring2.rotation.y = Math.PI * 0.25 + Math.cos(elapsed * 0.6) * 0.1;
-
-      ring3.rotation.z += 0.003 * speedBoost;
-
-      // Particelle
-      particleSystem.rotation.y += 0.0008 * speedBoost;
-
-      // Parallasse fluida camera
-      targetCamX = mouseX * 0.85;
-      targetCamY = 0.15 + mouseY * 0.55;
-      camera.position.x += (targetCamX - camera.position.x) * 0.045;
-      camera.position.y += (targetCamY - camera.position.y) * 0.045;
-      camera.lookAt(0, 0.15, 0);
+      coreGroup.rotation.y += (pointerX - coreGroup.rotation.y) * 0.04;
+      coreGroup.rotation.x += (pointerY - coreGroup.rotation.x) * 0.04;
 
       renderer.render(scene, camera);
     }
+    animate3D();
 
-    // =========================================================
-    // 3. GESTIONE LOG & AZIONI ESEGUITE
-    // =========================================================
-    function getCurrentTime() {
-      const now = new Date();
-      return now.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-    }
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
 
-    function addLog(role, text) {
-      state.logs.push({ role, text, time: getCurrentTime() });
-      renderLogs();
-      triggerCoreActivity(0.95);
-    }
+    const messagesEl = document.getElementById('messages');
+    const interimEl = document.getElementById('interim-box');
+    const statusTextEl = document.getElementById('status-text');
+    const micBtn = document.getElementById('mic-btn');
+    const stopTtsBtn = document.getElementById('stop-tts-btn');
+    const mailAutoBtn = document.getElementById('mail-auto-btn');
+    const waQrBtn = document.getElementById('wa-qr-btn');
+    const waAutoToggleBtn = document.getElementById('wa-auto-toggle-btn');
+    const stopRadioBtn = document.getElementById('stop-radio-btn');
+    const radioStatusEl = document.getElementById('radio-status');
+    const radioPlayer = document.getElementById('radio-player');
+    const teachInput = document.getElementById('teach-input');
+    const teachBtn = document.getElementById('teach-btn');
+    const rulesCountEl = document.getElementById('rules-count');
+    const rulesPreviewListEl = document.getElementById('rules-preview-list');
+    const expandRulesBtn = document.getElementById('expand-rules-btn');
+    const rulesModalEl = document.getElementById('rules-modal');
+    const closeRulesModalBtn = document.getElementById('close-rules-modal-btn');
+    const rulesModalListEl = document.getElementById('rules-modal-list');
+    const modalNewRuleInput = document.getElementById('modal-new-rule-input');
+    const modalAddRuleBtn = document.getElementById('modal-add-rule-btn');
+    const clearBtn = document.getElementById('clear-btn');
+    const textForm = document.getElementById('text-form');
+    const textInput = document.getElementById('text-input');
 
-    function renderLogs() {
-      const feed = document.getElementById('log-feed');
-      const counter = document.getElementById('log-counter');
-      feed.innerHTML = '';
+    const conversationHistory = [];
+    let learnedRules = JSON.parse(localStorage.getItem('jarvis_learned_rules') || '[]');
+    if (!Array.isArray(learnedRules)) learnedRules = [];
+    let savedStations = JSON.parse(localStorage.getItem('jarvis_saved_stations') || '[]');
+    let waAutoReplyEnabled = JSON.parse(localStorage.getItem('jarvis_wa_auto_enabled') || 'true');
+    let editingRuleIndex = -1;
 
-      state.logs.forEach((item) => {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'log-entry-anim flex flex-col ' + (item.role === 'TU' ? 'items-end' : 'items-start');
-
-        const bubble = document.createElement('div');
-        if (item.role === 'TU') {
-          bubble.className = 'max-w-[86%] rounded-2xl rounded-tr-sm px-3.5 py-2.5 bg-amber-500/18 border border-amber-400/45 text-amber-50 shadow-[0_4px_16px_rgba(229,184,75,0.12)]';
-        } else if (item.role === 'AZIONE') {
-          bubble.className = 'w-full rounded-xl px-3.5 py-2.5 bg-sky-950/45 border border-sky-400/35 border-l-4 border-l-amber-400 text-sky-100';
-        } else {
-          bubble.className = 'max-w-[92%] rounded-2xl rounded-tl-sm px-3.5 py-2.5 bg-black/50 border border-amber-500/25 border-l-4 border-l-amber-400 text-gray-100';
-        }
-
-        const header = document.createElement('div');
-        header.className = 'flex items-center justify-between gap-3 mb-1 text-[10px] font-display tracking-wider uppercase';
-        const roleColor = item.role === 'TU' ? 'text-amber-300' : (item.role === 'AZIONE' ? 'text-sky-300' : 'text-amber-400');
-        header.innerHTML = `<span class="${roleColor} font-bold">${item.role}</span><span class="font-mono-code text-gray-400">${item.time}</span>`;
-
-        const body = document.createElement('p');
-        body.className = 'text-xs sm:text-[13px] leading-relaxed break-words';
-        body.textContent = item.text;
-
-        bubble.appendChild(header);
-        bubble.appendChild(body);
-        wrapper.appendChild(bubble);
-        feed.appendChild(wrapper);
-      });
-
-      counter.textContent = `${state.logs.length} ${state.logs.length === 1 ? 'evento registrato' : 'eventi registrati'}`;
-      feed.scrollTop = feed.scrollHeight;
-    }
-
-    // =========================================================
-    // 4. GESTIONE REGOLE & PAGAMENTI
-    // =========================================================
-    function renderRules() {
-      const list = document.getElementById('rules-list');
-      const modalList = document.getElementById('rules-modal-list');
-      const badge = document.getElementById('rules-count-badge');
-
-      badge.textContent = `${state.rules.length} REGOLE`;
-      list.innerHTML = '';
-      modalList.innerHTML = '';
-
-      state.rules.forEach((rule, idx) => {
-        const card = createRuleCard(rule, idx + 1, false);
-        const modalCard = createRuleCard(rule, idx + 1, true);
-        list.appendChild(card);
-        modalList.appendChild(modalCard);
-      });
-    }
-
-    function createRuleCard(rule, displayIndex, isExpanded) {
-      const card = document.createElement('div');
-      card.className = 'luxury-subcard rounded-xl p-2.5 flex items-start justify-between gap-2.5';
-
-      const textEl = document.createElement('p');
-      textEl.className = `text-xs text-gray-200 leading-relaxed flex-1 ${isExpanded ? '' : 'line-clamp-2'}`;
-      textEl.innerHTML = `<span class="font-mono-code text-amber-300 font-semibold mr-1">${displayIndex}.</span>${escapeHtml(rule.text)}`;
-
-      const actions = document.createElement('div');
-      actions.className = 'flex items-center gap-1.5 shrink-0';
-
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 cursor-pointer transition-colors';
-      editBtn.textContent = 'Modifica';
-      editBtn.onclick = () => {
-        document.getElementById('rule-input').value = rule.text;
-        document.getElementById('rule-input').focus();
-        state.rules = state.rules.filter(r => r.id !== rule.id);
-        renderRules();
-        addLog('AZIONE', `Regola #${displayIndex} caricata nell'editor per la modifica.`);
-      };
-
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'px-2 py-1 rounded-lg text-[11px] font-medium bg-rose-950/60 hover:bg-rose-800/70 border border-rose-500/40 text-rose-200 cursor-pointer transition-colors';
-      delBtn.textContent = 'Cancella';
-      delBtn.onclick = () => {
-        state.rules = state.rules.filter(r => r.id !== rule.id);
-        renderRules();
-        addLog('AZIONE', `Regola #${displayIndex} rimossa dall'archivio.`);
-      };
-
-      actions.appendChild(editBtn);
-      actions.appendChild(delBtn);
-      card.appendChild(textEl);
-      card.appendChild(actions);
-      return card;
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    // =========================================================
-    // 5. RISPOSTE INTELLIGENTI SIMULATE & COMANDI
-    // =========================================================
-    function setSystemStatus(label, mode = 'ready') {
-      const labelEl = document.getElementById('status-label');
-      const dotEl = document.getElementById('status-dot');
-      const captionEl = document.getElementById('core-hud-caption');
-      labelEl.textContent = label;
-
-      if (mode === 'busy') {
-        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_12px_#fbbf24] animate-ping';
-        captionEl.textContent = 'ELABORAZIONE NEURALE IN CORSO';
-      } else if (mode === 'wa') {
-        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_12px_#34d399]';
-        captionEl.textContent = 'WHATSAPP BRIDGE OPERATIVO';
+    function renderWaToggleUI() {
+      localStorage.setItem('jarvis_wa_auto_enabled', JSON.stringify(Boolean(waAutoReplyEnabled)));
+      if (waAutoReplyEnabled) {
+        waAutoToggleBtn.textContent = 'Risposte WA: ON';
+        waAutoToggleBtn.classList.remove('toggle-off');
+        waAutoToggleBtn.classList.add('toggle-on');
       } else {
-        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]';
-        captionEl.textContent = 'NUCLEO NEURALE ATTIVO';
+        waAutoToggleBtn.textContent = 'Risposte WA: OFF';
+        waAutoToggleBtn.classList.remove('toggle-on');
+        waAutoToggleBtn.classList.add('toggle-off');
+      }
+    }
+    renderWaToggleUI();
+
+    function renderRulesUI() {
+      learnedRules = learnedRules.map(r => String(r || '').trim()).filter(Boolean);
+      localStorage.setItem('jarvis_learned_rules', JSON.stringify(learnedRules));
+      rulesCountEl.textContent = learnedRules.length + (learnedRules.length === 1 ? ' regola' : ' regole');
+
+      rulesPreviewListEl.innerHTML = '';
+      if (learnedRules.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'rules-empty';
+        empty.textContent = 'Nessuna regola impostata.';
+        rulesPreviewListEl.appendChild(empty);
+      } else {
+        learnedRules.forEach((ruleText, idx) => {
+          const item = document.createElement('div');
+          item.className = 'rule-chip';
+
+          const txt = document.createElement('span');
+          txt.className = 'rule-chip-text';
+          txt.textContent = `${idx + 1}. ${ruleText}`;
+
+          const actions = document.createElement('div');
+          actions.className = 'rule-chip-actions';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'rule-mini-btn';
+          editBtn.textContent = 'Modifica';
+          editBtn.addEventListener('click', () => openRulesModal(idx));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'rule-mini-btn danger';
+          delBtn.textContent = 'Cancella';
+          delBtn.addEventListener('click', () => deleteRuleAt(idx));
+
+          actions.appendChild(editBtn);
+          actions.appendChild(delBtn);
+          item.appendChild(txt);
+          item.appendChild(actions);
+          rulesPreviewListEl.appendChild(item);
+        });
+      }
+
+      if (rulesModalEl.classList.contains('open')) {
+        renderRulesModalList();
       }
     }
 
-    function processCommand(rawCmd) {
-      const cmd = rawCmd.trim();
-      if (!cmd) return;
+    function renderRulesModalList() {
+      rulesModalListEl.innerHTML = '';
+      if (learnedRules.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'rules-empty';
+        empty.textContent = 'Nessuna regola impostata al momento.';
+        rulesModalListEl.appendChild(empty);
+        return;
+      }
 
-      addLog('TU', cmd);
-      setSystemStatus('Elaborazione...', 'busy');
-      triggerCoreActivity(1.3);
+      learnedRules.forEach((ruleText, idx) => {
+        const card = document.createElement('div');
+        card.className = 'rule-full-card';
+
+        if (editingRuleIndex === idx) {
+          const ta = document.createElement('textarea');
+          ta.rows = 3;
+          ta.value = ruleText;
+
+          const footer = document.createElement('div');
+          footer.className = 'rule-full-footer';
+
+          const saveEditBtn = document.createElement('button');
+          saveEditBtn.type = 'button';
+          saveEditBtn.className = 'primary';
+          saveEditBtn.style.flex = '0 0 auto';
+          saveEditBtn.textContent = 'Salva Modifica';
+          saveEditBtn.addEventListener('click', async () => {
+            const updated = ta.value.trim();
+            if (!updated) return;
+            editingRuleIndex = -1;
+            await updateRuleAt(idx, updated);
+          });
+
+          const cancelEditBtn = document.createElement('button');
+          cancelEditBtn.type = 'button';
+          cancelEditBtn.textContent = 'Annulla';
+          cancelEditBtn.addEventListener('click', () => {
+            editingRuleIndex = -1;
+            renderRulesModalList();
+          });
+
+          footer.appendChild(cancelEditBtn);
+          footer.appendChild(saveEditBtn);
+          card.appendChild(ta);
+          card.appendChild(footer);
+        } else {
+          const textDiv = document.createElement('div');
+          textDiv.className = 'rule-full-text';
+          textDiv.textContent = `${idx + 1}. ${ruleText}`;
+
+          const footer = document.createElement('div');
+          footer.className = 'rule-full-footer';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.textContent = 'Modifica';
+          editBtn.addEventListener('click', () => {
+            editingRuleIndex = idx;
+            renderRulesModalList();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'danger';
+          delBtn.textContent = 'Cancella';
+          delBtn.addEventListener('click', () => deleteRuleAt(idx));
+
+          footer.appendChild(editBtn);
+          footer.appendChild(delBtn);
+          card.appendChild(textDiv);
+          card.appendChild(footer);
+        }
+
+        rulesModalListEl.appendChild(card);
+      });
+    }
+
+    function openRulesModal(editIdx = -1) {
+      editingRuleIndex = editIdx;
+      rulesModalEl.classList.add('open');
+      renderRulesModalList();
+    }
+
+    function closeRulesModal() {
+      editingRuleIndex = -1;
+      rulesModalEl.classList.remove('open');
+    }
+
+    expandRulesBtn.addEventListener('click', () => openRulesModal(-1));
+    closeRulesModalBtn.addEventListener('click', closeRulesModal);
+    rulesModalEl.addEventListener('click', (e) => {
+      if (e.target === rulesModalEl) closeRulesModal();
+    });
+
+    async function addRule(ruleText) {
+      const clean = String(ruleText || '').trim();
+      if (!clean) return;
+      if (learnedRules.indexOf(clean) === -1) {
+        learnedRules.push(clean);
+      }
+      renderRulesUI();
+      try {
+        const res = await callBackend({ action: 'save_learned_rule', rule: clean });
+        if (res && Array.isArray(res.rules)) {
+          learnedRules = res.rules;
+          renderRulesUI();
+        }
+        appendMessage('action', 'Regola salvata: ' + clean);
+      } catch (err) {
+        appendMessage('action', 'Errore salvataggio regola: ' + err.message);
+      }
+    }
+
+    async function updateRuleAt(idx, newText) {
+      const clean = String(newText || '').trim();
+      if (!clean || idx < 0 || idx >= learnedRules.length) return;
+      learnedRules[idx] = clean;
+      renderRulesUI();
+      try {
+        await callBackend({ action: 'replace_learned_rules', rules: learnedRules });
+        appendMessage('action', 'Regola aggiornata: ' + clean);
+      } catch (err) {
+        appendMessage('action', 'Regola aggiornata in locale (sync remoto: ' + err.message + ')');
+      }
+    }
+
+    async function deleteRuleAt(idx) {
+      if (idx < 0 || idx >= learnedRules.length) return;
+      const removed = learnedRules[idx];
+      learnedRules.splice(idx, 1);
+      if (editingRuleIndex === idx) editingRuleIndex = -1;
+      renderRulesUI();
+      try {
+        await callBackend({ action: 'replace_learned_rules', rules: learnedRules });
+        appendMessage('action', 'Regola cancellata: ' + removed);
+      } catch (err) {
+        appendMessage('action', 'Regola cancellata in locale (sync remoto: ' + err.message + ')');
+      }
+    }
+
+    async function syncRulesFromServer() {
+      try {
+        const res = await callBackend({ action: 'get_learned_rules' });
+        if (res && res.ok) {
+          if (Array.isArray(res.rules) && res.rules.length > 0) {
+            learnedRules = res.rules;
+          }
+          if (typeof res.whatsappAutoReplyEnabled === 'boolean') {
+            waAutoReplyEnabled = res.whatsappAutoReplyEnabled;
+            renderWaToggleUI();
+          }
+          renderRulesUI();
+        }
+      } catch (_) {}
+    }
+
+    renderRulesUI();
+
+    function setState(newState, label) {
+      aiState = newState;
+      statusTextEl.textContent = label;
+    }
+
+    function cleanDisplayMarkdown(text) {
+      return String(text || '')
+        .replace(/\*\*(.*?)\*\*/g, '$1')
+        .replace(/__(.*?)__/g, '$1')
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/`([^`]+)`/g, '$1')
+        .trim();
+    }
+
+    function appendMessage(role, text) {
+      const displayText = role === 'jarvis' ? cleanDisplayMarkdown(text) : String(text || '');
+      if (role === 'user' || role === 'jarvis') {
+        conversationHistory.push({ role, text: displayText });
+      }
+      const div = document.createElement('div');
+      div.className = 'msg ' + role;
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = role === 'user' ? 'TU' : (role === 'action' ? 'AZIONE' : 'JARVIS');
+      const body = document.createElement('div');
+      body.textContent = displayText;
+      div.appendChild(meta);
+      div.appendChild(body);
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return div;
+    }
+
+    function appendQrCard(qrPayloadText, statusLabel) {
+      const div = document.createElement('div');
+      div.className = 'msg action';
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = 'WHATSAPP // QR CODE';
+      const info = document.createElement('div');
+      info.textContent = statusLabel;
+      div.appendChild(meta);
+      div.appendChild(info);
+
+      if (qrPayloadText) {
+        const qrBox = document.createElement('div');
+        qrBox.className = 'qr-box';
+        const img = document.createElement('img');
+        img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(qrPayloadText);
+        img.alt = 'QR Code WhatsApp';
+        const cap = document.createElement('div');
+        cap.className = 'qr-caption';
+        cap.textContent = 'Inquadra con WhatsApp > Dispositivi collegati';
+        qrBox.appendChild(img);
+        qrBox.appendChild(cap);
+        div.appendChild(qrBox);
+      }
+
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    async function triggerWhatsAppQr() {
+      const cleanBase = String(WA_SERVER_BASE_URL || '').replace(/\/+$/, '');
+      if (!cleanBase || cleanBase.includes('INSERISCI_QUI')) {
+        appendMessage('action', 'Collega l’indirizzo del servizio WhatsApp in WA_SERVER_BASE_URL per generare il QR code.');
+        return;
+      }
+
+      setState('THINKING', 'Caricamento QR...');
+      try {
+        const res = await fetch(cleanBase + '/qr', { cache: 'no-store' });
+        const data = await res.json();
+        if (data && (data.connected || data.status === 'CONNECTED' || data.status === 'READY')) {
+          appendMessage('action', 'WhatsApp collegato' + (data.phone ? ' (' + data.phone + ')' : '') + '.');
+        } else if (data && data.qr) {
+          appendQrCard(data.qr, 'Scansiona il QR code per collegare il numero WhatsApp.');
+        } else {
+          appendMessage('action', 'QR in generazione, riprova tra pochi secondi.');
+        }
+      } catch (err) {
+        appendMessage('action', 'Servizio WhatsApp non raggiungibile al momento.');
+      }
+      setState('IDLE', 'Pronto');
+    }
+
+    async function setWhatsAppAutoReply(nextEnabled, announceInChat = true) {
+      waAutoReplyEnabled = Boolean(nextEnabled);
+      renderWaToggleUI();
+      try {
+        const res = await callBackend({ action: 'set_whatsapp_auto_reply', enabled: waAutoReplyEnabled });
+        if (res && typeof res.whatsappAutoReplyEnabled === 'boolean') {
+          waAutoReplyEnabled = res.whatsappAutoReplyEnabled;
+          renderWaToggleUI();
+        }
+      } catch (e) {}
+
+      if (announceInChat) {
+        const msg = waAutoReplyEnabled
+          ? 'Risposte automatiche WhatsApp attive.'
+          : 'Risposte automatiche WhatsApp disattivate.';
+        appendMessage('jarvis', msg);
+        speakText(msg);
+      }
+    }
+
+    waQrBtn.addEventListener('click', triggerWhatsAppQr);
+    waAutoToggleBtn.addEventListener('click', () => setWhatsAppAutoReply(!waAutoReplyEnabled, true));
+
+    function appendRadioList(title, stations, autoplayFirst) {
+      const div = document.createElement('div');
+      div.className = 'msg action';
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = 'WEB RADIO TROVATE';
+      const heading = document.createElement('div');
+      heading.textContent = title;
+      div.appendChild(meta);
+      div.appendChild(heading);
+
+      const list = document.createElement('div');
+      list.className = 'radio-list';
+
+      stations.slice(0, 6).forEach((st) => {
+        const row = document.createElement('div');
+        row.className = 'radio-item';
+        const label = document.createElement('span');
+        label.textContent = `${st.name}${st.bitrate ? ' (' + st.bitrate + 'k)' : ''}`;
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.textContent = 'Ascolta';
+        playBtn.style.padding = '4px 9px';
+        playBtn.style.fontSize = '0.72rem';
+        playBtn.addEventListener('click', () => playRadioStation(st.name, st.url));
+        row.appendChild(label);
+        row.appendChild(playBtn);
+        list.appendChild(row);
+      });
+
+      div.appendChild(list);
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+
+      if (autoplayFirst && stations.length > 0) {
+        playRadioStation(stations[0].name, stations[0].url);
+      }
+    }
+
+    function setInterim(text) {
+      if (text && text.trim()) {
+        interimEl.textContent = text.trim();
+        interimEl.classList.add('visible');
+      } else {
+        interimEl.textContent = '';
+        interimEl.classList.remove('visible');
+      }
+    }
+
+    function playRadioStation(station, customUrl) {
+      const key = String(station || 'lofi');
+      const url = customUrl || RADIO_STREAMS[key.toLowerCase()] || RADIO_STREAMS.lofi;
+      radioPlayer.src = url;
+      radioPlayer.play().then(() => {
+        radioStatusEl.textContent = 'Radio: ' + key + ' attiva';
+        appendMessage('action', 'In riproduzione: ' + key + '.');
+      }).catch((err) => {
+        radioStatusEl.textContent = 'Radio: errore stream';
+        appendMessage('action', 'Impossibile avviare "' + key + '": ' + err.message);
+      });
+    }
+
+    function stopRadioStation() {
+      try {
+        radioPlayer.pause();
+        radioPlayer.currentTime = 0;
+      } catch (e) {}
+      radioStatusEl.textContent = 'Radio: spenta';
+      appendMessage('action', 'Web radio fermata.');
+    }
+
+    stopRadioBtn.addEventListener('click', stopRadioStation);
+
+    async function searchItalianRadioStations(countrycode = 'IT', tag = 'trap', autoplay = true) {
+      const cleanCountry = String(countrycode || 'IT').toUpperCase();
+      const cleanTag = String(tag || 'trap').toLowerCase().trim();
+
+      const queryUrls = [
+        `https://de1.api.radio-browser.info/json/stations/search?countrycode=${encodeURIComponent(cleanCountry)}&tag=${encodeURIComponent(cleanTag)}&hidebroken=true&limit=8`,
+        `https://de1.api.radio-browser.info/json/stations/search?countrycode=${encodeURIComponent(cleanCountry)}&tag=hip%20hop&hidebroken=true&limit=8`,
+        `https://de1.api.radio-browser.info/json/stations/search?countrycode=${encodeURIComponent(cleanCountry)}&tag=rap&hidebroken=true&limit=8`
+      ];
+
+      let found = [];
+      for (let i = 0; i < queryUrls.length; i++) {
+        try {
+          const resp = await fetch(queryUrls[i], {
+            headers: { 'User-Agent': 'Jarvis3D/1.0' }
+          });
+          if (!resp.ok) continue;
+          const data = await resp.json();
+          if (Array.isArray(data) && data.length > 0) {
+            found = data
+              .filter(s => s && (s.url_resolved || s.url))
+              .map(s => ({
+                name: (s.name || 'Radio').trim(),
+                url: (s.url_resolved || s.url).trim(),
+                bitrate: s.bitrate || 0,
+                tags: s.tags || ''
+              }));
+            if (found.length > 0) break;
+          }
+        } catch (e) {}
+      }
+
+      if (!found.length) {
+        appendMessage('action', `Nessuna radio trovata per "${cleanTag}" (${cleanCountry}). Avvio stream di backup.`);
+        playRadioStation(cleanTag, RADIO_STREAMS.lofi);
+        return;
+      }
+
+      savedStations = found.concat(savedStations).slice(0, 20);
+      localStorage.setItem('jarvis_saved_stations', JSON.stringify(savedStations));
+      appendRadioList(`Stazioni (${cleanCountry}) per "${cleanTag}":`, found, autoplay);
+    }
+
+    let isSpeaking = false;
+    let cachedVoices = [];
+
+    function loadVoices() {
+      if ('speechSynthesis' in window) {
+        cachedVoices = window.speechSynthesis.getVoices() || [];
+      }
+    }
+    loadVoices();
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function pickBestItalianVoice() {
+      const voices = (window.speechSynthesis && window.speechSynthesis.getVoices && window.speechSynthesis.getVoices()) || cachedVoices || [];
+      const itVoices = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('it'));
+      if (!itVoices.length) return null;
+
+      const preferredKeywords = ['natural', 'neural', 'google', 'elsa', 'cosimo', 'lucia', 'alice', 'isabella'];
+      for (const kw of preferredKeywords) {
+        const match = itVoices.find(v => v.name && v.name.toLowerCase().includes(kw));
+        if (match) return match;
+      }
+      return itVoices[0];
+    }
+
+    function speakText(text) {
+      if (!text || !('speechSynthesis' in window)) return;
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+
+      const clean = String(text).replace(/[*#_`~]/g, '').trim();
+      const utterance = new SpeechSynthesisUtterance(clean);
+      utterance.lang = 'it-IT';
+      utterance.rate = 0.98;
+      utterance.pitch = 1.0;
+
+      const bestVoice = pickBestItalianVoice();
+      if (bestVoice) utterance.voice = bestVoice;
+
+      utterance.onstart = () => { isSpeaking = true; setState('SPEAKING', 'JARVIS parla'); };
+      utterance.onend = utterance.onerror = () => { isSpeaking = false; setState('IDLE', 'Pronto'); };
 
       setTimeout(() => {
-        const lower = cmd.toLowerCase();
-        if (lower.includes('qr')) {
-          addLog('JARVIS', 'Apro il modulo di accoppiamento QR Code WhatsApp per sincronizzare la sessione.');
-          openQrModal();
-        } else if (lower.includes('pagament') || lower.includes('carta') || lower.includes('iban') || lower.includes('link')) {
-          addLog('JARVIS', 'I metodi attivi includono Postepay Evolution (IBAN IT02N3608105138281081381148) e il link carta https://www.artsoftware2022.it/attivazione.html.');
-        } else if (lower.includes('attiva') && lower.includes('whatsapp')) {
-          if (!state.waAutoReply) toggleWhatsAppAutoReply();
-          addLog('JARVIS', 'Risposte automatiche WhatsApp attivate. Pronto a gestire messaggi di testo e vocali.');
-        } else if (lower.includes('disattiva') && lower.includes('whatsapp')) {
-          if (state.waAutoReply) toggleWhatsAppAutoReply();
-          addLog('JARVIS', 'Risposte automatiche WhatsApp messe in pausa su OFF.');
-        } else {
-          addLog('JARVIS', `Comando "${cmd}" elaborato. Tutti i parametri del bridge Render e Google Apps Script risultano allineati.`);
-        }
-        setSystemStatus(state.waAutoReply ? 'WhatsApp Connesso' : 'Pronto', state.waAutoReply ? 'wa' : 'ready');
-      }, 650);
+        try { window.speechSynthesis.speak(utterance); } catch (e) {}
+      }, 60);
     }
 
-    // =========================================================
-    // 6. GENERATORE VISIVO QR CODE SU CANVAS
-    // =========================================================
-    function drawStylizedQr(seedText = 'JARVIS-WA-355683291928') {
-      const canvas = document.getElementById('qr-canvas');
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      const size = canvas.width;
-      const cells = 25;
-      const cellSize = Math.floor(size / cells);
-
-      ctx.fillStyle = '#0b0d14';
-      ctx.fillRect(0, 0, size, size);
-
-      let hash = 0;
-      for (let i = 0; i < seedText.length; i++) {
-        hash = (hash * 31 + seedText.charCodeAt(i)) >>> 0;
+    stopTtsBtn.addEventListener('click', () => {
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
       }
+      isSpeaking = false;
+      setState('IDLE', 'Pronto');
+    });
 
-      function isFinder(r, c) {
-        return (r < 7 && c < 7) || (r < 7 && c >= cells - 7) || (r >= cells - 7 && c < 7);
+    async function callBackend(payload) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          ...payload,
+          authKey: payload.authKey || currentAuthPin
+        })
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data && !data.ok && data.code === 'UNAUTHORIZED') {
+        lockDashboard('PIN non valido o scaduto.');
       }
+      return data;
+    }
 
-      // Disegna celle pseudo-casuali dorate
-      for (let r = 0; r < cells; r++) {
-        for (let c = 0; c < cells; c++) {
-          if (isFinder(r, c)) continue;
-          hash = (hash * 1664525 + 1013904223) >>> 0;
-          if ((hash & 1) === 1) {
-            ctx.fillStyle = (hash % 5 === 0) ? '#fff0c2' : '#e5b84b';
-            ctx.fillRect(c * cellSize + 1, r * cellSize + 1, cellSize - 1.5, cellSize - 1.5);
+    function processServerActions(res) {
+      if (Array.isArray(res.learnedRules)) {
+        learnedRules = res.learnedRules;
+        renderRulesUI();
+      }
+      if (Array.isArray(res.rules)) {
+        learnedRules = res.rules;
+        renderRulesUI();
+      }
+      if (typeof res.whatsappAutoReplyEnabled === 'boolean') {
+        waAutoReplyEnabled = res.whatsappAutoReplyEnabled;
+        renderWaToggleUI();
+      }
+      const actions = Array.isArray(res.actions) ? res.actions : [];
+      actions.forEach((act) => {
+        const p = act.payload || act;
+        if (act.type === 'wa_qr') {
+          triggerWhatsAppQr();
+        } else if (act.type === 'wa_auto_toggle') {
+          waAutoReplyEnabled = Boolean(act.enabled);
+          renderWaToggleUI();
+        } else if (act.type === 'search_radio') {
+          searchItalianRadioStations(p.countrycode || 'IT', p.tag || 'trap', Boolean(p.autoplay));
+        } else if (act.type === 'play_radio') {
+          playRadioStation(p.stationName || p.station, p.streamUrl);
+        } else if (act.type === 'stop_radio') {
+          stopRadioStation();
+        } else if (act.type === 'calendar_add') {
+          if (act.ok) {
+            appendMessage('action', 'Calendario aggiornato: "' + act.detail.title + '".');
+          } else {
+            appendMessage('action', 'Autorizza i permessi Google in Apps Script e crea una nuova versione.');
+          }
+        } else if (act.type === 'send_email') {
+          if (act.ok) {
+            appendMessage('action', 'Email inviata a ' + act.detail.to + '.');
+          } else {
+            appendMessage('action', 'Errore invio email.');
+          }
+        } else if (act.type === 'email_auto_reply') {
+          if (act.ok) {
+            appendMessage('action', 'Risposte email inviate: ' + act.detail.processedCount + '.');
+          } else {
+            appendMessage('action', 'Errore risposte email.');
           }
         }
+      });
+    }
+
+    async function sendToJarvis(userText) {
+      appendMessage('user', userText);
+
+      const lower = userText.toLowerCase();
+      if (lower.includes('disattiva') && lower.includes('whatsapp')) {
+        await setWhatsAppAutoReply(false, true);
+        return;
+      }
+      if ((lower.includes('attiva') || lower.includes('riattiva')) && lower.includes('whatsapp') && lower.includes('rispost')) {
+        await setWhatsAppAutoReply(true, true);
+        return;
+      }
+      if (/\bqr\b/.test(lower) || lower.includes('qr cod') || (lower.includes('collega') && lower.includes('whatsapp'))) {
+        const msg = 'Ecco il QR code per collegare WhatsApp.';
+        appendMessage('jarvis', msg);
+        await triggerWhatsAppQr();
+        speakText(msg);
+        return;
       }
 
-      // Disegna i 3 marcatori angolari QR
-      function drawFinder(startR, startC) {
-        ctx.fillStyle = '#ffd97d';
-        ctx.fillRect(startC * cellSize, startR * cellSize, 7 * cellSize, 7 * cellSize);
-        ctx.fillStyle = '#0b0d14';
-        ctx.fillRect((startC + 1) * cellSize, (startR + 1) * cellSize, 5 * cellSize, 5 * cellSize);
-        ctx.fillStyle = '#e5b84b';
-        ctx.fillRect((startC + 2) * cellSize, (startR + 2) * cellSize, 3 * cellSize, 3 * cellSize);
+      const saveRuleMatch = userText.match(/^(?:volevo\s+)?(?:memorizza(?:re)?|salva(?:re)?|ricorda(?:re)?)(?:\s+(?:la\s+regola|questa\s+regola|che))?\s*[:\-]?\s*(.+)$/i);
+      if (saveRuleMatch && saveRuleMatch[1] && !/^(?:se\s+puoi|la\s+puoi\s+salvare|una\s+regola)/i.test(saveRuleMatch[1].trim())) {
+        const cleanRule = saveRuleMatch[1].replace(/^che\s+/i, '').trim();
+        if (cleanRule.length > 4) {
+          setState('THINKING', 'Salvataggio regola...');
+          await addRule(cleanRule);
+          const msg = 'Regola salvata: ' + cleanRule;
+          appendMessage('jarvis', msg);
+          speakText(msg);
+          setState('IDLE', 'Pronto');
+          return;
+        }
       }
 
-      drawFinder(0, 0);
-      drawFinder(0, cells - 7);
-      drawFinder(cells - 7, 0);
+      if (lower.includes('ferma radio') || lower.includes('stop radio')) {
+        stopRadioStation();
+        const msg = 'Radio fermata.';
+        appendMessage('jarvis', msg);
+        speakText(msg);
+        setState('IDLE', 'Pronto');
+        return;
+      }
+
+      if (lower.includes('musica') || lower.includes('radio') || lower.includes('web radio')) {
+        const tagMatch = lower.match(/\b(trap|hip hop|rap|jazz|rock|chill|lofi|house|techno|pop|italiana|latina)\b/);
+        const tag = tagMatch ? tagMatch[1] : 'trap';
+        setState('THINKING', 'Ricerca radio...');
+        const msg = `Avvio ricerca stazioni italiane ${tag}.`;
+        appendMessage('jarvis', msg);
+        await searchItalianRadioStations('IT', tag, true);
+        speakText(msg);
+        setState('IDLE', 'Pronto');
+        return;
+      }
+
+      setState('THINKING', 'JARVIS esegue...');
+      try {
+        const res = await callBackend({
+          action: 'chat',
+          userMessage: userText,
+          history: conversationHistory.slice(-8),
+          clientRules: learnedRules
+        });
+        if (!res || !res.ok) {
+          appendMessage('jarvis', 'Errore: ' + (res && res.error ? res.error : 'risposta non valida'));
+          setState('IDLE', 'Errore');
+          return;
+        }
+        appendMessage('jarvis', res.reply);
+        processServerActions(res);
+        speakText(res.reply);
+      } catch (err) {
+        appendMessage('jarvis', 'Errore di rete: ' + err.message);
+        setState('IDLE', 'Errore');
+      }
     }
 
-    function openQrModal() {
-      drawStylizedQr('JARVIS-QR-' + Date.now());
-      const modal = document.getElementById('qr-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      triggerCoreActivity(1.0);
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
+    let activeStream = null;
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || '').split(',')[1] || '');
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
     }
 
-    function closeQrModal() {
-      const modal = document.getElementById('qr-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    // =========================================================
-    // 7. RADIO AMBIENTALE WEB AUDIO API (OPZIONALE)
-    // =========================================================
-    let audioCtx = null;
-    let ambientOsc = null;
-    let ambientGain = null;
-
-    function toggleRadio() {
-      const btn = document.getElementById('btn-toggle-radio');
-      const statusText = document.getElementById('radio-status-text');
-      const eq = document.getElementById('radio-eq');
-
-      state.radioPlaying = !state.radioPlaying;
-
-      if (state.radioPlaying) {
+    micBtn.addEventListener('click', async () => {
+      if (isSpeaking) return;
+      if (!isRecording) {
         try {
-          if (!audioCtx) {
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          }
-          if (audioCtx.state === 'suspended') audioCtx.resume();
-          ambientOsc = audioCtx.createOscillator();
-          ambientGain = audioCtx.createGain();
-          ambientOsc.type = 'sine';
-          ambientOsc.frequency.setValueAtTime(110, audioCtx.currentTime);
-          ambientGain.gain.setValueAtTime(0.018, audioCtx.currentTime);
-          ambientOsc.connect(ambientGain);
-          ambientGain.connect(audioCtx.destination);
-          ambientOsc.start();
-        } catch (e) {}
-
-        statusText.textContent = 'Radio: flusso ambientale attivo';
-        statusText.className = 'text-xs text-amber-300 font-medium';
-        btn.textContent = 'Spegni Radio';
-        eq.classList.add('eq-active');
-        addLog('AZIONE', 'Flusso audio ambientale attivato.');
+          activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const options = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+            ? { mimeType: 'audio/webm;codecs=opus' }
+            : {};
+          mediaRecorder = new MediaRecorder(activeStream, options);
+          audioChunks = [];
+          mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) audioChunks.push(e.data); };
+          mediaRecorder.onstop = async () => {
+            if (activeStream) {
+              activeStream.getTracks().forEach(t => t.stop());
+              activeStream = null;
+            }
+            const mimeType = mediaRecorder.mimeType || 'audio/webm';
+            const blob = new Blob(audioChunks, { type: mimeType });
+            audioChunks = [];
+            if (blob.size < 500) {
+              setState('IDLE', 'Audio troppo corto');
+              setInterim('');
+              return;
+            }
+            setState('THINKING', 'Trascrizione...');
+            try {
+              const base64Audio = await blobToBase64(blob);
+              const tr = await callBackend({ action: 'transcribe', base64Audio, mimeType });
+              setInterim('');
+              if (tr && tr.ok && tr.text) {
+                await sendToJarvis(tr.text);
+              } else {
+                appendMessage('action', 'Trascrizione non riuscita: ' + (tr && tr.error ? tr.error : 'errore'));
+                setState('IDLE', 'Pronto');
+              }
+            } catch (err) {
+              setInterim('');
+              appendMessage('action', 'Errore audio: ' + err.message);
+              setState('IDLE', 'Pronto');
+            }
+          };
+          mediaRecorder.start();
+          isRecording = true;
+          micBtn.textContent = 'Ferma Microfono';
+          micBtn.classList.add('active');
+          setState('LISTENING', 'In ascolto...');
+          setInterim('Registrazione in corso...');
+        } catch (err) {
+          appendMessage('action', 'Microfono non disponibile: ' + err.message);
+        }
       } else {
-        try {
-          if (ambientOsc) {
-            ambientOsc.stop();
-            ambientOsc.disconnect();
-            ambientOsc = null;
-          }
-        } catch (e) {}
-
-        statusText.textContent = 'Radio: spenta';
-        statusText.className = 'text-xs text-gray-300 font-medium';
-        btn.textContent = 'Attiva Radio';
-        eq.classList.remove('eq-active');
+        isRecording = false;
+        micBtn.textContent = 'Avvia Microfono';
+        micBtn.classList.remove('active');
+        try { mediaRecorder.stop(); } catch (e) {}
       }
-    }
+    });
 
-    // =========================================================
-    // 8. COLLEGAMENTO EVENTI UI
-    // =========================================================
-    function toggleWhatsAppAutoReply() {
-      state.waAutoReply = !state.waAutoReply;
-      const btn = document.getElementById('btn-toggle-wa');
-      const dot = document.getElementById('wa-toggle-dot');
-      const text = document.getElementById('wa-toggle-text');
-
-      if (state.waAutoReply) {
-        btn.className = 'py-2 px-3 rounded-xl text-xs font-semibold border transition-all flex items-center justify-center gap-2 cursor-pointer bg-emerald-950/60 border-emerald-400/50 text-emerald-200 hover:bg-emerald-900/70 shadow-[0_0_16px_rgba(52,211,153,0.2)]';
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
-        text.textContent = 'Risposte WA: ON';
-        setSystemStatus('WhatsApp Connesso', 'wa');
-        addLog('JARVIS', 'Risposte automatiche WhatsApp attivate.');
-      } else {
-        btn.className = 'py-2 px-3 rounded-xl text-xs font-semibold border transition-all flex items-center justify-center gap-2 cursor-pointer bg-rose-950/55 border-rose-500/45 text-rose-200 hover:bg-rose-900/65';
-        dot.className = 'w-2 h-2 rounded-full bg-rose-400';
-        text.textContent = 'Risposte WA: OFF';
-        setSystemStatus('Pronto', 'ready');
-        addLog('JARVIS', 'Risposte automatiche WhatsApp disattivate.');
-      }
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      initThreeScene();
-      animate();
-      renderLogs();
-      renderRules();
-
-      // Pulisci log
-      document.getElementById('btn-clear-logs').addEventListener('click', () => {
-        state.logs = [];
-        renderLogs();
-      });
-
-      // Microfono simulato / vocale
-      document.getElementById('btn-mic').addEventListener('click', () => {
-        state.micActive = !state.micActive;
-        const btn = document.getElementById('btn-mic');
-        const label = document.getElementById('mic-label');
-        if (state.micActive) {
-          btn.classList.add('mic-active');
-          label.textContent = 'Ascolto Vocale Attivo...';
-          setSystemStatus('In ascolto...', 'busy');
-          addLog('AZIONE', 'Canale microfono neurale aperto. Parla ora...');
+    mailAutoBtn.addEventListener('click', async () => {
+      setState('THINKING', 'Auto-Email...');
+      try {
+        const res = await callBackend({ action: 'email_auto_reply', maxThreads: 5 });
+        if (res && res.ok) {
+          appendMessage('action', 'Auto-Email completato. Risposte inviate: ' + (res.processedCount || 0));
         } else {
-          btn.classList.remove('mic-active');
-          label.textContent = 'Avvia Microfono';
-          setSystemStatus(state.waAutoReply ? 'WhatsApp Connesso' : 'Pronto', state.waAutoReply ? 'wa' : 'ready');
-          addLog('AZIONE', 'Canale microfono chiuso.');
+          appendMessage('action', 'Errore Auto-Email: ' + (res && res.error ? res.error : 'errore'));
         }
-      });
-
-      // Zittisci
-      document.getElementById('btn-mute').addEventListener('click', () => {
-        if (state.micActive) {
-          document.getElementById('btn-mic').click();
-        }
-        if (state.radioPlaying) {
-          toggleRadio();
-        }
-        addLog('AZIONE', 'Sintesi vocale e canali audio silenziati.');
-      });
-
-      // Auto-Email toggle
-      document.getElementById('btn-auto-email').addEventListener('click', (e) => {
-        state.autoEmail = !state.autoEmail;
-        e.currentTarget.classList.toggle('border-emerald-400/60', state.autoEmail);
-        addLog('AZIONE', `Modulo Auto-Email impostato su ${state.autoEmail ? 'ATTIVO' : 'DISATTIVO'}.`);
-      });
-
-      // QR Modal
-      document.getElementById('btn-open-qr').addEventListener('click', openQrModal);
-      document.getElementById('btn-close-qr').addEventListener('click', closeQrModal);
-      document.getElementById('btn-regenerate-qr').addEventListener('click', () => {
-        drawStylizedQr('RESET-' + Math.random());
-        addLog('AZIONE', 'Nuovo QR Code rigenerato tramite /reset-qr.');
-      });
-      document.getElementById('btn-simulate-scan').addEventListener('click', () => {
-        closeQrModal();
-        addLog('AZIONE', 'WhatsApp collegato (355683291928) • Sessione sincronizzata su Apps Script.');
-      });
-
-      // Toggle Risposte WA
-      document.getElementById('btn-toggle-wa').addEventListener('click', toggleWhatsAppAutoReply);
-
-      // Esegui Comando
-      const cmdInput = document.getElementById('command-input');
-      document.getElementById('btn-run-command').addEventListener('click', () => {
-        processCommand(cmdInput.value);
-        cmdInput.value = '';
-      });
-      cmdInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          processCommand(cmdInput.value);
-          cmdInput.value = '';
-        }
-      });
-
-      // Salva Nuova Regola
-      const ruleInput = document.getElementById('rule-input');
-      document.getElementById('btn-save-rule').addEventListener('click', () => {
-        const val = ruleInput.value.trim();
-        if (!val) return;
-        state.rules.push({ id: Date.now(), text: val });
-        ruleInput.value = '';
-        renderRules();
-        addLog('AZIONE', `Nuova regola salvata e sincronizzata su Apps Script: "${val}"`);
-      });
-      ruleInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          document.getElementById('btn-save-rule').click();
-        }
-      });
-
-      // Espandi Regole Modal
-      document.getElementById('btn-expand-rules').addEventListener('click', () => {
-        const m = document.getElementById('rules-modal');
-        m.classList.remove('hidden');
-        m.classList.add('flex');
-      });
-      document.getElementById('btn-close-rules-modal').addEventListener('click', () => {
-        const m = document.getElementById('rules-modal');
-        m.classList.add('hidden');
-        m.classList.remove('flex');
-      });
-
-      // Radio
-      document.getElementById('btn-toggle-radio').addEventListener('click', toggleRadio);
-
-      // Blocca / Sblocca PIN
-      const pinOverlay = document.getElementById('pin-overlay');
-      const pinInput = document.getElementById('pin-input');
-      const pinError = document.getElementById('pin-error');
-
-      document.getElementById('btn-lock-pin').addEventListener('click', () => {
-        pinInput.value = '';
-        pinError.classList.add('hidden');
-        pinOverlay.classList.remove('hidden');
-        pinOverlay.classList.add('flex');
-        setTimeout(() => pinInput.focus(), 100);
-      });
-
-      function attemptUnlock() {
-        if (pinInput.value.trim() === '1212') {
-          pinOverlay.classList.add('hidden');
-          pinOverlay.classList.remove('flex');
-          addLog('AZIONE', 'Console sbloccata tramite PIN operativo.');
-        } else {
-          pinError.classList.remove('hidden');
-        }
+      } catch (err) {
+        appendMessage('action', 'Errore Auto-Email: ' + err.message);
       }
+      setState('IDLE', 'Pronto');
+    });
 
-      document.getElementById('btn-unlock-pin').addEventListener('click', attemptUnlock);
-      pinInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') attemptUnlock();
-      });
+    teachBtn.addEventListener('click', async () => {
+      const ruleText = teachInput.value.trim();
+      if (!ruleText) return;
+      teachInput.value = '';
+      await addRule(ruleText);
+    });
+
+    modalAddRuleBtn.addEventListener('click', async () => {
+      const ruleText = modalNewRuleInput.value.trim();
+      if (!ruleText) return;
+      modalNewRuleInput.value = '';
+      await addRule(ruleText);
+    });
+
+    textForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const txt = textInput.value.trim();
+      if (!txt) return;
+      textInput.value = '';
+      await sendToJarvis(txt);
+    });
+
+    clearBtn.addEventListener('click', () => {
+      messagesEl.innerHTML = '';
+      conversationHistory.length = 0;
     });
   </script>
 </body>
