@@ -203,6 +203,7 @@
       letter-spacing: 0.1em;
       color: var(--muted);
       margin-bottom: 8px;
+      gap: 8px;
     }
 
     .messages {
@@ -337,7 +338,17 @@
       color: #ffb8ac;
     }
 
-    input[type="text"], input[type="password"] {
+    button.danger {
+      background: rgba(224, 83, 60, 0.16);
+      border-color: rgba(224, 83, 60, 0.45);
+      color: #ffb8ac;
+    }
+
+    button.danger:hover {
+      background: rgba(224, 83, 60, 0.3);
+    }
+
+    input[type="text"], input[type="password"], textarea {
       flex: 1;
       background: rgba(0, 0, 0, 0.42);
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -345,10 +356,11 @@
       padding: 8px 11px;
       color: var(--text);
       font-size: 0.85rem;
+      font-family: inherit;
       outline: none;
     }
 
-    input[type="text"]:focus, input[type="password"]:focus { border-color: var(--gold); }
+    input[type="text"]:focus, input[type="password"]:focus, textarea:focus { border-color: var(--gold); }
 
     .sub-block {
       border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -356,6 +368,131 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
+    }
+
+    .rules-preview-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 92px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .rule-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(212, 175, 55, 0.18);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 0.78rem;
+      line-height: 1.35;
+    }
+
+    .rule-chip-text {
+      flex: 1;
+      word-break: break-word;
+    }
+
+    .rule-chip-actions {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .rule-mini-btn {
+      padding: 3px 7px;
+      font-size: 0.68rem;
+      border-radius: 6px;
+    }
+
+    .rules-empty {
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding: 4px 2px;
+    }
+
+    /* Modale Espandi Regole */
+    #rules-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9500;
+      background: rgba(4, 5, 9, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    #rules-modal.open {
+      display: flex;
+    }
+
+    .rules-modal-card {
+      width: 100%;
+      max-width: 680px;
+      max-height: 82vh;
+      background: rgba(14, 17, 26, 0.97);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+    }
+
+    .rules-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 10px;
+    }
+
+    .rules-modal-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+
+    .rules-modal-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+    }
+
+    .rule-full-card {
+      background: rgba(0, 0, 0, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rule-full-text {
+      font-size: 0.85rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .rule-full-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
     }
 
     .radio-bar {
@@ -387,6 +524,21 @@
       <div id="pin-error" class="pin-error"></div>
       <button type="submit" class="primary">Sblocca</button>
     </form>
+  </div>
+
+  <!-- Modale espansa per leggere, modificare o cancellare le regole -->
+  <div id="rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
+    <div class="rules-modal-card">
+      <div class="rules-modal-header">
+        <div class="rules-modal-title" id="rules-modal-title">Regole &amp; Pagamenti Impostati</div>
+        <button type="button" id="close-rules-modal-btn" style="padding: 5px 10px; font-size: 0.74rem;">Chiudi</button>
+      </div>
+      <div class="rules-modal-list" id="rules-modal-list"></div>
+      <div class="input-row">
+        <input type="text" id="modal-new-rule-input" placeholder="Aggiungi una nuova regola o dato pagamento..." autocomplete="off" />
+        <button type="button" id="modal-add-rule-btn">Aggiungi</button>
+      </div>
+    </div>
   </div>
 
   <div id="canvas-container"></div>
@@ -442,12 +594,16 @@
         <div class="sub-block">
           <div class="box-header" style="margin-bottom: 0;">
             <span>Regole &amp; Pagamenti</span>
-            <span id="rules-count">0 regole</span>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span id="rules-count">0 regole</span>
+              <button type="button" id="expand-rules-btn" style="padding: 3px 9px; font-size: 0.68rem;">Espandi</button>
+            </div>
           </div>
           <div class="input-row">
             <input type="text" id="teach-input" placeholder="Es. per i pagamenti chiedi..." autocomplete="off" />
             <button type="button" id="teach-btn">Salva</button>
           </div>
+          <div class="rules-preview-list" id="rules-preview-list"></div>
         </div>
       </div>
     </div>
@@ -490,6 +646,7 @@
       pinErrorEl.textContent = '';
       pinGateEl.classList.add('hidden');
       hudEl.classList.add('unlocked');
+      syncRulesFromServer();
     }
 
     async function verifyPin(pin) {
@@ -644,14 +801,23 @@
     const teachInput = document.getElementById('teach-input');
     const teachBtn = document.getElementById('teach-btn');
     const rulesCountEl = document.getElementById('rules-count');
+    const rulesPreviewListEl = document.getElementById('rules-preview-list');
+    const expandRulesBtn = document.getElementById('expand-rules-btn');
+    const rulesModalEl = document.getElementById('rules-modal');
+    const closeRulesModalBtn = document.getElementById('close-rules-modal-btn');
+    const rulesModalListEl = document.getElementById('rules-modal-list');
+    const modalNewRuleInput = document.getElementById('modal-new-rule-input');
+    const modalAddRuleBtn = document.getElementById('modal-add-rule-btn');
     const clearBtn = document.getElementById('clear-btn');
     const textForm = document.getElementById('text-form');
     const textInput = document.getElementById('text-input');
 
     const conversationHistory = [];
     let learnedRules = JSON.parse(localStorage.getItem('jarvis_learned_rules') || '[]');
+    if (!Array.isArray(learnedRules)) learnedRules = [];
     let savedStations = JSON.parse(localStorage.getItem('jarvis_saved_stations') || '[]');
     let waAutoReplyEnabled = JSON.parse(localStorage.getItem('jarvis_wa_auto_enabled') || 'true');
+    let editingRuleIndex = -1;
 
     function renderWaToggleUI() {
       localStorage.setItem('jarvis_wa_auto_enabled', JSON.stringify(Boolean(waAutoReplyEnabled)));
@@ -667,11 +833,212 @@
     }
     renderWaToggleUI();
 
-    function updateRulesBadge() {
+    function renderRulesUI() {
+      learnedRules = learnedRules.map(r => String(r || '').trim()).filter(Boolean);
       localStorage.setItem('jarvis_learned_rules', JSON.stringify(learnedRules));
       rulesCountEl.textContent = learnedRules.length + (learnedRules.length === 1 ? ' regola' : ' regole');
+
+      rulesPreviewListEl.innerHTML = '';
+      if (learnedRules.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'rules-empty';
+        empty.textContent = 'Nessuna regola impostata.';
+        rulesPreviewListEl.appendChild(empty);
+      } else {
+        learnedRules.forEach((ruleText, idx) => {
+          const item = document.createElement('div');
+          item.className = 'rule-chip';
+
+          const txt = document.createElement('span');
+          txt.className = 'rule-chip-text';
+          txt.textContent = `${idx + 1}. ${ruleText}`;
+
+          const actions = document.createElement('div');
+          actions.className = 'rule-chip-actions';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'rule-mini-btn';
+          editBtn.textContent = 'Modifica';
+          editBtn.addEventListener('click', () => openRulesModal(idx));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'rule-mini-btn danger';
+          delBtn.textContent = 'Cancella';
+          delBtn.addEventListener('click', () => deleteRuleAt(idx));
+
+          actions.appendChild(editBtn);
+          actions.appendChild(delBtn);
+          item.appendChild(txt);
+          item.appendChild(actions);
+          rulesPreviewListEl.appendChild(item);
+        });
+      }
+
+      if (rulesModalEl.classList.contains('open')) {
+        renderRulesModalList();
+      }
     }
-    updateRulesBadge();
+
+    function renderRulesModalList() {
+      rulesModalListEl.innerHTML = '';
+      if (learnedRules.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'rules-empty';
+        empty.textContent = 'Nessuna regola impostata al momento.';
+        rulesModalListEl.appendChild(empty);
+        return;
+      }
+
+      learnedRules.forEach((ruleText, idx) => {
+        const card = document.createElement('div');
+        card.className = 'rule-full-card';
+
+        if (editingRuleIndex === idx) {
+          const ta = document.createElement('textarea');
+          ta.rows = 3;
+          ta.value = ruleText;
+
+          const footer = document.createElement('div');
+          footer.className = 'rule-full-footer';
+
+          const saveEditBtn = document.createElement('button');
+          saveEditBtn.type = 'button';
+          saveEditBtn.className = 'primary';
+          saveEditBtn.style.flex = '0 0 auto';
+          saveEditBtn.textContent = 'Salva Modifica';
+          saveEditBtn.addEventListener('click', async () => {
+            const updated = ta.value.trim();
+            if (!updated) return;
+            editingRuleIndex = -1;
+            await updateRuleAt(idx, updated);
+          });
+
+          const cancelEditBtn = document.createElement('button');
+          cancelEditBtn.type = 'button';
+          cancelEditBtn.textContent = 'Annulla';
+          cancelEditBtn.addEventListener('click', () => {
+            editingRuleIndex = -1;
+            renderRulesModalList();
+          });
+
+          footer.appendChild(cancelEditBtn);
+          footer.appendChild(saveEditBtn);
+          card.appendChild(ta);
+          card.appendChild(footer);
+        } else {
+          const textDiv = document.createElement('div');
+          textDiv.className = 'rule-full-text';
+          textDiv.textContent = `${idx + 1}. ${ruleText}`;
+
+          const footer = document.createElement('div');
+          footer.className = 'rule-full-footer';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.textContent = 'Modifica';
+          editBtn.addEventListener('click', () => {
+            editingRuleIndex = idx;
+            renderRulesModalList();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'danger';
+          delBtn.textContent = 'Cancella';
+          delBtn.addEventListener('click', () => deleteRuleAt(idx));
+
+          footer.appendChild(editBtn);
+          footer.appendChild(delBtn);
+          card.appendChild(textDiv);
+          card.appendChild(footer);
+        }
+
+        rulesModalListEl.appendChild(card);
+      });
+    }
+
+    function openRulesModal(editIdx = -1) {
+      editingRuleIndex = editIdx;
+      rulesModalEl.classList.add('open');
+      renderRulesModalList();
+    }
+
+    function closeRulesModal() {
+      editingRuleIndex = -1;
+      rulesModalEl.classList.remove('open');
+    }
+
+    expandRulesBtn.addEventListener('click', () => openRulesModal(-1));
+    closeRulesModalBtn.addEventListener('click', closeRulesModal);
+    rulesModalEl.addEventListener('click', (e) => {
+      if (e.target === rulesModalEl) closeRulesModal();
+    });
+
+    async function addRule(ruleText) {
+      const clean = String(ruleText || '').trim();
+      if (!clean) return;
+      if (learnedRules.indexOf(clean) === -1) {
+        learnedRules.push(clean);
+      }
+      renderRulesUI();
+      try {
+        const res = await callBackend({ action: 'save_learned_rule', rule: clean });
+        if (res && Array.isArray(res.rules)) {
+          learnedRules = res.rules;
+          renderRulesUI();
+        }
+        appendMessage('action', 'Regola salvata: ' + clean);
+      } catch (err) {
+        appendMessage('action', 'Errore salvataggio regola: ' + err.message);
+      }
+    }
+
+    async function updateRuleAt(idx, newText) {
+      const clean = String(newText || '').trim();
+      if (!clean || idx < 0 || idx >= learnedRules.length) return;
+      learnedRules[idx] = clean;
+      renderRulesUI();
+      try {
+        await callBackend({ action: 'replace_learned_rules', rules: learnedRules });
+        appendMessage('action', 'Regola aggiornata: ' + clean);
+      } catch (err) {
+        appendMessage('action', 'Regola aggiornata in locale (sync remoto: ' + err.message + ')');
+      }
+    }
+
+    async function deleteRuleAt(idx) {
+      if (idx < 0 || idx >= learnedRules.length) return;
+      const removed = learnedRules[idx];
+      learnedRules.splice(idx, 1);
+      if (editingRuleIndex === idx) editingRuleIndex = -1;
+      renderRulesUI();
+      try {
+        await callBackend({ action: 'replace_learned_rules', rules: learnedRules });
+        appendMessage('action', 'Regola cancellata: ' + removed);
+      } catch (err) {
+        appendMessage('action', 'Regola cancellata in locale (sync remoto: ' + err.message + ')');
+      }
+    }
+
+    async function syncRulesFromServer() {
+      try {
+        const res = await callBackend({ action: 'get_learned_rules' });
+        if (res && res.ok) {
+          if (Array.isArray(res.rules) && res.rules.length > 0) {
+            learnedRules = res.rules;
+          }
+          if (typeof res.whatsappAutoReplyEnabled === 'boolean') {
+            waAutoReplyEnabled = res.whatsappAutoReplyEnabled;
+            renderWaToggleUI();
+          }
+          renderRulesUI();
+        }
+      } catch (_) {}
+    }
+
+    renderRulesUI();
 
     function setState(newState, label) {
       aiState = newState;
@@ -963,11 +1330,11 @@
     function processServerActions(res) {
       if (Array.isArray(res.learnedRules)) {
         learnedRules = res.learnedRules;
-        updateRulesBadge();
+        renderRulesUI();
       }
       if (Array.isArray(res.rules)) {
         learnedRules = res.rules;
-        updateRulesBadge();
+        renderRulesUI();
       }
       if (typeof res.whatsappAutoReplyEnabled === 'boolean') {
         waAutoReplyEnabled = res.whatsappAutoReplyEnabled;
@@ -1161,20 +1528,14 @@
       const ruleText = teachInput.value.trim();
       if (!ruleText) return;
       teachInput.value = '';
-      if (learnedRules.indexOf(ruleText) === -1) {
-        learnedRules.push(ruleText);
-        updateRulesBadge();
-      }
-      try {
-        const res = await callBackend({ action: 'save_learned_rule', rule: ruleText });
-        if (res && Array.isArray(res.rules)) {
-          learnedRules = res.rules;
-          updateRulesBadge();
-        }
-        appendMessage('action', 'Regola salvata: ' + ruleText);
-      } catch (err) {
-        appendMessage('action', 'Errore salvataggio regola: ' + err.message);
-      }
+      await addRule(ruleText);
+    });
+
+    modalAddRuleBtn.addEventListener('click', async () => {
+      const ruleText = modalNewRuleInput.value.trim();
+      if (!ruleText) return;
+      modalNewRuleInput.value = '';
+      await addRule(ruleText);
     });
 
     textForm.addEventListener('submit', async (e) => {
