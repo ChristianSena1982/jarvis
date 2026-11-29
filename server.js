@@ -351,7 +351,7 @@ async function startWhatsApp() {
 
           if (data && data.ok && data.autoReplyEnabled && data.reply && sock) {
             await sock.sendMessage(remoteJid, { text: String(data.reply) });
-            pushWaLog('OUTBOUND', `Risposta inviata a ${phone}: "${String(data.reply).slice(0, 140)}"`, { phone });
+            pushWaLog('OUTBOUND', `Risposta inviata a ${phone}: "${String(data.reply)}"`, { phone });
           } else if (data && data.ok && !data.autoReplyEnabled) {
             pushWaLog('INFO', `Auto-risposta OFF: nessuna risposta inviata a ${phone}.`, { phone });
           }
