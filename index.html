@@ -7,58 +7,61 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
-      --bg: #040508;
-      --panel: rgba(11, 14, 22, 0.78);
-      --panel-strong: rgba(13, 17, 27, 0.94);
+      --bg: #030408;
+      --panel: rgba(9, 12, 20, 0.74);
+      --panel-strong: rgba(11, 14, 24, 0.94);
       --border: rgba(212, 175, 55, 0.34);
-      --border-bright: rgba(243, 210, 102, 0.62);
-      --gold: #e2be4b;
-      --gold-light: #f6dc84;
+      --border-bright: rgba(247, 215, 116, 0.68);
+      --gold: #e5c14d;
+      --gold-light: #fae28c;
+      --gold-deep: #9e7818;
       --gold-soft: rgba(212, 175, 55, 0.14);
-      --text: #f5f6fa;
-      --muted: #98a2b8;
-      --user-bubble: linear-gradient(135deg, rgba(212, 175, 55, 0.22), rgba(212, 175, 55, 0.08));
-      --jarvis-bubble: linear-gradient(135deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
-      --act-bubble: linear-gradient(135deg, rgba(122, 162, 247, 0.18), rgba(122, 162, 247, 0.06));
-      --shadow-panel: 0 18px 46px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 236, 179, 0.12);
+      --text: #f6f7fb;
+      --muted: #98a3ba;
+      --user-bubble: linear-gradient(135deg, rgba(229, 193, 77, 0.24), rgba(212, 175, 55, 0.08));
+      --jarvis-bubble: linear-gradient(135deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02));
+      --act-bubble: linear-gradient(135deg, rgba(110, 156, 255, 0.18), rgba(110, 156, 255, 0.05));
+      --shadow-panel: 0 22px 54px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 238, 184, 0.14);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       background:
-        radial-gradient(circle at 50% 32%, rgba(28, 34, 54, 0.72) 0%, rgba(7, 9, 15, 0.96) 52%, var(--bg) 100%);
+        radial-gradient(circle at 50% 34%, rgba(32, 39, 64, 0.65) 0%, rgba(7, 9, 16, 0.96) 54%, var(--bg) 100%);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       height: 100vh;
       overflow: hidden;
       display: flex;
       flex-direction: column;
+      perspective: 1400px;
     }
 
+    /* Vignettatura cinematografica e griglia olografica sottile */
     body::before {
       content: "";
       position: fixed;
       inset: 0;
       pointer-events: none;
       z-index: 1;
-      background-image:
-        linear-gradient(rgba(212, 175, 55, 0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(212, 175, 55, 0.03) 1px, transparent 1px);
-      background-size: 46px 46px;
-      mask-image: radial-gradient(circle at 50% 42%, black 25%, transparent 82%);
+      background:
+        radial-gradient(circle at 50% 42%, transparent 38%, rgba(2, 3, 6, 0.78) 100%),
+        linear-gradient(rgba(212, 175, 55, 0.028) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(212, 175, 55, 0.028) 1px, transparent 1px);
+      background-size: 100% 100%, 44px 44px, 44px 44px;
     }
 
     ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.22); border-radius: 999px; }
-    ::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.35); border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(212, 175, 55, 0.6); }
+    ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.25); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.36); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(247, 215, 116, 0.68); }
 
     #pin-gate {
       position: fixed;
       inset: 0;
       z-index: 9999;
-      background: radial-gradient(circle at 50% 30%, #171d2e 0%, #05060a 78%);
+      background: radial-gradient(circle at 50% 30%, #192036 0%, #040509 78%);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -70,30 +73,45 @@
     }
 
     .pin-card {
+      position: relative;
       width: 100%;
       max-width: 400px;
       background: var(--panel-strong);
       border: 1px solid var(--border-bright);
-      border-radius: 18px;
-      padding: 26px;
+      border-radius: 20px;
+      padding: 28px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.8), 0 0 35px rgba(212, 175, 55, 0.12);
+      gap: 15px;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.85), 0 0 42px rgba(212, 175, 55, 0.16);
+    }
+
+    .pin-card::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: 20px;
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(250, 226, 140, 0.7), transparent 45%, rgba(212, 175, 55, 0.45));
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
     }
 
     .pin-title {
-      font-size: 0.95rem;
-      font-weight: 700;
-      letter-spacing: 0.16em;
-      color: var(--gold-light);
-      text-shadow: 0 0 16px rgba(212, 175, 55, 0.35);
+      font-size: 0.96rem;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      background: linear-gradient(90deg, var(--gold-light), var(--gold));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
 
     .pin-sub {
-      font-size: 0.82rem;
+      font-size: 0.83rem;
       color: var(--muted);
-      line-height: 1.45;
+      line-height: 1.48;
     }
 
     .pin-error {
@@ -106,7 +124,7 @@
       position: fixed;
       inset: 0;
       z-index: 1;
-      filter: drop-shadow(0 0 26px rgba(212, 175, 55, 0.16));
+      transition: filter 0.4s ease;
     }
 
     .hud {
@@ -127,18 +145,31 @@
     .hud > * { pointer-events: auto; }
 
     header {
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: space-between;
       background: var(--panel);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 11px 18px;
       gap: 10px;
       flex-wrap: wrap;
       box-shadow: var(--shadow-panel);
+    }
+
+    header::after {
+      content: "";
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      bottom: -1px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold-light), transparent);
+      opacity: 0.65;
+      pointer-events: none;
     }
 
     .header-right {
@@ -151,24 +182,24 @@
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 11px;
       font-weight: 800;
-      letter-spacing: 0.16em;
-      font-size: 0.9rem;
-      background: linear-gradient(90deg, var(--gold-light), var(--gold), #b99124);
+      letter-spacing: 0.18em;
+      font-size: 0.92rem;
+      background: linear-gradient(90deg, #fff1be 0%, var(--gold-light) 35%, var(--gold) 75%, #b88b1e 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      text-shadow: 0 0 22px rgba(212, 175, 55, 0.25);
+      text-shadow: 0 0 26px rgba(212, 175, 55, 0.28);
     }
 
     .brand::before {
       content: "";
-      width: 9px;
-      height: 9px;
+      width: 10px;
+      height: 10px;
       border-radius: 2px;
       transform: rotate(45deg);
-      background: var(--gold);
-      box-shadow: 0 0 12px var(--gold);
+      background: linear-gradient(135deg, var(--gold-light), var(--gold-deep));
+      box-shadow: 0 0 14px var(--gold);
       flex-shrink: 0;
     }
 
@@ -177,26 +208,28 @@
       align-items: center;
       gap: 8px;
       font-size: 0.8rem;
-      color: var(--text);
-      background: rgba(5, 7, 12, 0.62);
-      padding: 6px 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--gold-light);
+      background: rgba(4, 6, 11, 0.68);
+      padding: 6px 14px;
       border-radius: 999px;
-      border: 1px solid rgba(212, 175, 55, 0.26);
-      box-shadow: inset 0 0 12px rgba(212, 175, 55, 0.08);
+      border: 1px solid rgba(212, 175, 55, 0.34);
+      box-shadow: inset 0 0 14px rgba(212, 175, 55, 0.1);
     }
 
     .dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: var(--gold);
-      box-shadow: 0 0 12px var(--gold);
-      animation: pulseDot 2.2s infinite ease-in-out;
+      background: var(--gold-light);
+      box-shadow: 0 0 12px var(--gold), 0 0 22px var(--gold);
+      animation: pulseDot 2.1s infinite ease-in-out;
     }
 
     @keyframes pulseDot {
       0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.35); opacity: 0.65; }
+      50% { transform: scale(1.42); opacity: 0.6; }
     }
 
     .center-spacer {
@@ -213,15 +246,15 @@
       text-align: center;
       font-size: 0.94rem;
       color: var(--gold-light);
-      background: rgba(8, 10, 17, 0.84);
-      backdrop-filter: blur(12px);
+      background: rgba(7, 9, 16, 0.86);
+      backdrop-filter: blur(14px);
       border: 1px solid var(--border-bright);
-      border-radius: 12px;
-      padding: 8px 16px;
+      border-radius: 13px;
+      padding: 8px 18px;
       margin-bottom: 6px;
       opacity: 0;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-      transition: opacity 0.2s ease;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), 0 0 22px rgba(212, 175, 55, 0.16);
+      transition: opacity 0.22s ease, transform 0.22s ease;
     }
 
     .live-interim.visible { opacity: 1; }
@@ -238,9 +271,10 @@
     }
 
     .transcript-box, .controls-panel {
+      position: relative;
       background: var(--panel);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 14px;
@@ -248,6 +282,24 @@
       flex-direction: column;
       overflow-y: auto;
       box-shadow: var(--shadow-panel);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+    }
+
+    .transcript-box:hover, .controls-panel:hover {
+      border-color: rgba(247, 215, 116, 0.52);
+      box-shadow: 0 24px 58px rgba(0, 0, 0, 0.78), 0 0 26px rgba(212, 175, 55, 0.1);
+    }
+
+    /* Dettagli angolari stile HUD olografico */
+    .transcript-box::before, .controls-panel::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 18px;
+      right: 18px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(250, 226, 140, 0.55), transparent);
+      pointer-events: none;
     }
 
     .controls-panel { gap: 10px; }
@@ -256,10 +308,10 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.73rem;
-      font-weight: 700;
+      font-size: 0.72rem;
+      font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.14em;
       color: var(--gold-light);
       margin-bottom: 8px;
       gap: 8px;
@@ -281,39 +333,45 @@
       line-height: 1.44;
       border: 1px solid rgba(255, 255, 255, 0.08);
       white-space: pre-wrap;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+      animation: msgFadeIn 0.22s ease-out;
+    }
+
+    @keyframes msgFadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     .msg.user {
       background: var(--user-bubble);
-      border-color: rgba(212, 175, 55, 0.42);
+      border-color: rgba(229, 193, 77, 0.44);
       align-self: flex-end;
       max-width: 88%;
     }
 
     .msg.jarvis {
       background: var(--jarvis-bubble);
-      border-color: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.11);
       align-self: flex-start;
       max-width: 94%;
     }
 
     .msg.action {
       background: var(--act-bubble);
-      border-color: rgba(122, 162, 247, 0.38);
+      border-color: rgba(110, 156, 255, 0.4);
       align-self: stretch;
       font-size: 0.82rem;
     }
 
     .msg .meta {
-      font-size: 0.67rem;
+      font-size: 0.66rem;
       color: var(--gold-light);
       margin-bottom: 3px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
+      font-weight: 800;
+      letter-spacing: 0.09em;
     }
 
-    .msg.action .meta { color: #9ab8ff; }
+    .msg.action .meta { color: #9ec0ff; }
 
     .qr-box {
       margin-top: 8px;
@@ -326,7 +384,7 @@
       align-items: center;
       gap: 6px;
       max-width: 240px;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
     }
 
     .qr-box img {
@@ -353,8 +411,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      background: rgba(0, 0, 0, 0.4);
-      border: 1px solid rgba(212, 175, 55, 0.18);
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid rgba(212, 175, 55, 0.22);
       border-radius: 9px;
       padding: 6px 10px;
       font-size: 0.8rem;
@@ -365,19 +423,20 @@
     button {
       cursor: pointer;
       border: 1px solid var(--border);
-      background: linear-gradient(180deg, rgba(212, 175, 55, 0.2), rgba(212, 175, 55, 0.09));
+      background: linear-gradient(180deg, rgba(229, 193, 77, 0.2), rgba(212, 175, 55, 0.08));
       color: var(--text);
       padding: 8px 12px;
       border-radius: 11px;
       font-weight: 600;
       font-size: 0.82rem;
+      letter-spacing: 0.02em;
       transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
 
     button:hover {
-      background: linear-gradient(180deg, rgba(212, 175, 55, 0.32), rgba(212, 175, 55, 0.16));
+      background: linear-gradient(180deg, rgba(247, 215, 116, 0.34), rgba(212, 175, 55, 0.16));
       border-color: var(--border-bright);
-      box-shadow: 0 0 16px rgba(212, 175, 55, 0.18);
+      box-shadow: 0 0 18px rgba(212, 175, 55, 0.22);
       transform: translateY(-1px);
     }
 
@@ -386,54 +445,54 @@
     }
 
     button.primary {
-      background: linear-gradient(135deg, #f3d266 0%, #d4af37 55%, #b88e22 100%);
-      color: #090b10;
-      border-color: #f3d266;
-      font-weight: 700;
-      box-shadow: 0 4px 18px rgba(212, 175, 55, 0.28);
+      background: linear-gradient(135deg, #fae28c 0%, #d9b33e 52%, #b0851b 100%);
+      color: #080a0f;
+      border-color: #fae28c;
+      font-weight: 800;
+      box-shadow: 0 5px 20px rgba(212, 175, 55, 0.32);
       flex: 1;
     }
 
     button.primary:hover {
-      background: linear-gradient(135deg, #f9df83 0%, #e0ba41 55%, #c59b2b 100%);
-      box-shadow: 0 6px 22px rgba(212, 175, 55, 0.42);
+      background: linear-gradient(135deg, #fff0b3 0%, #e5c14d 52%, #c29524 100%);
+      box-shadow: 0 7px 26px rgba(212, 175, 55, 0.48);
     }
 
     button.primary.active {
-      background: linear-gradient(135deg, #f0654e, #c93b25);
-      border-color: #ff8672;
+      background: linear-gradient(135deg, #f26850, #c93822);
+      border-color: #ff8e7a;
       color: #fff;
-      box-shadow: 0 4px 18px rgba(224, 83, 60, 0.36);
+      box-shadow: 0 5px 22px rgba(224, 83, 60, 0.42);
     }
 
     button.toggle-on {
-      background: linear-gradient(180deg, rgba(82, 214, 129, 0.26), rgba(82, 214, 129, 0.12));
-      border-color: rgba(82, 214, 129, 0.65);
-      color: #c2f8d5;
-      box-shadow: 0 0 14px rgba(82, 214, 129, 0.14);
+      background: linear-gradient(180deg, rgba(82, 214, 129, 0.28), rgba(82, 214, 129, 0.11));
+      border-color: rgba(82, 214, 129, 0.68);
+      color: #c8f9da;
+      box-shadow: 0 0 16px rgba(82, 214, 129, 0.16);
     }
 
     button.toggle-off {
-      background: linear-gradient(180deg, rgba(224, 83, 60, 0.24), rgba(224, 83, 60, 0.1));
-      border-color: rgba(224, 83, 60, 0.6);
-      color: #ffc1b6;
+      background: linear-gradient(180deg, rgba(224, 83, 60, 0.26), rgba(224, 83, 60, 0.1));
+      border-color: rgba(224, 83, 60, 0.62);
+      color: #ffc4ba;
     }
 
     button.danger {
       background: rgba(224, 83, 60, 0.16);
-      border-color: rgba(224, 83, 60, 0.45);
+      border-color: rgba(224, 83, 60, 0.46);
       color: #ffb8ac;
     }
 
     button.danger:hover {
-      background: rgba(224, 83, 60, 0.3);
-      border-color: rgba(224, 83, 60, 0.7);
+      background: rgba(224, 83, 60, 0.32);
+      border-color: rgba(224, 83, 60, 0.72);
     }
 
     input[type="text"], input[type="password"], textarea {
       flex: 1;
-      background: rgba(5, 7, 12, 0.58);
-      border: 1px solid rgba(212, 175, 55, 0.2);
+      background: rgba(4, 6, 11, 0.65);
+      border: 1px solid rgba(212, 175, 55, 0.24);
       border-radius: 11px;
       padding: 8px 12px;
       color: var(--text);
@@ -444,12 +503,12 @@
     }
 
     input[type="text"]:focus, input[type="password"]:focus, textarea:focus {
-      border-color: var(--gold);
-      box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.14);
+      border-color: var(--gold-light);
+      box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.16);
     }
 
     .sub-block {
-      border-top: 1px solid rgba(212, 175, 55, 0.18);
+      border-top: 1px solid rgba(212, 175, 55, 0.2);
       padding-top: 9px;
       display: flex;
       flex-direction: column;
@@ -470,8 +529,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      background: rgba(5, 7, 12, 0.48);
-      border: 1px solid rgba(212, 175, 55, 0.22);
+      background: rgba(4, 6, 11, 0.54);
+      border: 1px solid rgba(212, 175, 55, 0.24);
       border-radius: 9px;
       padding: 6px 9px;
       font-size: 0.78rem;
@@ -505,8 +564,8 @@
       position: fixed;
       inset: 0;
       z-index: 9500;
-      background: rgba(3, 4, 8, 0.82);
-      backdrop-filter: blur(10px);
+      background: rgba(2, 3, 7, 0.84);
+      backdrop-filter: blur(12px);
       display: none;
       align-items: center;
       justify-content: center;
@@ -528,7 +587,7 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      box-shadow: 0 26px 68px rgba(0, 0, 0, 0.8), 0 0 32px rgba(212, 175, 55, 0.14);
+      box-shadow: 0 28px 74px rgba(0, 0, 0, 0.85), 0 0 36px rgba(212, 175, 55, 0.16);
     }
 
     .rules-modal-header {
@@ -536,14 +595,14 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      border-bottom: 1px solid rgba(212, 175, 55, 0.18);
+      border-bottom: 1px solid rgba(212, 175, 55, 0.2);
       padding-bottom: 10px;
     }
 
     .rules-modal-title {
       font-size: 0.88rem;
-      font-weight: 700;
-      letter-spacing: 0.14em;
+      font-weight: 800;
+      letter-spacing: 0.15em;
       color: var(--gold-light);
       text-transform: uppercase;
     }
@@ -558,8 +617,8 @@
     }
 
     .rule-full-card {
-      background: rgba(5, 7, 12, 0.56);
-      border: 1px solid rgba(212, 175, 55, 0.2);
+      background: rgba(4, 6, 11, 0.6);
+      border: 1px solid rgba(212, 175, 55, 0.22);
       border-radius: 12px;
       padding: 10px 12px;
       display: flex;
@@ -587,8 +646,8 @@
       gap: 8px;
       font-size: 0.78rem;
       color: var(--muted);
-      background: rgba(5, 7, 12, 0.48);
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(4, 6, 11, 0.54);
+      border: 1px solid rgba(212, 175, 55, 0.14);
       padding: 6px 10px;
       border-radius: 10px;
     }
@@ -779,141 +838,202 @@
       }
     })();
 
+    /* ==================== MOTORE 3D OLOGRAFICO POTENZIATO ==================== */
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x040508, 0.055);
-    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camera.position.set(0, 0.35, 5.6);
+    scene.fog = new THREE.FogExp2(0x030408, 0.048);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 0.38, 5.8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     document.getElementById('canvas-container').appendChild(renderer.domElement);
 
     const coreGroup = new THREE.Group();
-    coreGroup.position.y = 0.45;
+    coreGroup.position.set(0, 0.52, 0);
     scene.add(coreGroup);
 
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xe2be4b, wireframe: true, transparent: true, opacity: 0.78 });
-    const coreMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.32, 3), coreMat);
+    // Sfera esterna geodetica dorata
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xe5c14d, wireframe: true, transparent: true, opacity: 0.78 });
+    const coreMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.34, 3), coreMat);
     coreGroup.add(coreMesh);
 
-    const coreGlowShell = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(1.18, 2),
-      new THREE.MeshBasicMaterial({ color: 0xd4af37, transparent: true, opacity: 0.08 })
-    );
+    // Guscio volumetrico semitrasparente
+    const shellMat = new THREE.MeshBasicMaterial({ color: 0xd4af37, transparent: true, opacity: 0.075 });
+    const coreGlowShell = new THREE.Mesh(new THREE.IcosahedronGeometry(1.22, 2), shellMat);
     coreGroup.add(coreGlowShell);
 
-    const innerMat = new THREE.MeshBasicMaterial({ color: 0xfff2c2, wireframe: true, transparent: true, opacity: 0.62 });
-    const innerMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 2), innerMat);
+    // Gabbia ottaedrica interna controrotante
+    const innerMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4, wireframe: true, transparent: true, opacity: 0.62 });
+    const innerMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.74, 2), innerMat);
     coreGroup.add(innerMesh);
 
-    const heartMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 24, 24),
-      new THREE.MeshBasicMaterial({ color: 0xffe48f, transparent: true, opacity: 0.75 })
-    );
+    // Nucleo energetico pulsante
+    const heartMat = new THREE.MeshBasicMaterial({ color: 0xffe594, transparent: true, opacity: 0.85 });
+    const heartMesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 28), heartMat);
     coreGroup.add(heartMesh);
 
-    const ring1 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.92, 0.018, 16, 128),
-      new THREE.MeshBasicMaterial({ color: 0xf3d266, transparent: true, opacity: 0.58 })
-    );
-    ring1.rotation.x = Math.PI / 2.8;
+    // Alone morbido attorno al nucleo
+    const haloMat = new THREE.MeshBasicMaterial({ color: 0xe5c14d, transparent: true, opacity: 0.16 });
+    const haloMesh = new THREE.Mesh(new THREE.SphereGeometry(0.52, 24, 24), haloMat);
+    coreGroup.add(haloMesh);
+
+    // Anelli orbitali giroscopici
+    const ring1Mat = new THREE.MeshBasicMaterial({ color: 0xfae28c, transparent: true, opacity: 0.62 });
+    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.88, 0.018, 16, 140), ring1Mat);
+    ring1.rotation.x = Math.PI / 2.7;
     coreGroup.add(ring1);
 
-    const ring2 = new THREE.Mesh(
-      new THREE.TorusGeometry(2.24, 0.013, 16, 128),
-      new THREE.MeshBasicMaterial({ color: 0x8ea4d2, transparent: true, opacity: 0.42 })
-    );
-    ring2.rotation.y = Math.PI / 3.6;
+    const ring2Mat = new THREE.MeshBasicMaterial({ color: 0x8ea8de, transparent: true, opacity: 0.44 });
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.22, 0.013, 16, 140), ring2Mat);
+    ring2.rotation.y = Math.PI / 3.5;
     ring2.rotation.x = -Math.PI / 5;
     coreGroup.add(ring2);
 
-    const ring3 = new THREE.Mesh(
-      new THREE.TorusGeometry(2.58, 0.01, 16, 128),
-      new THREE.MeshBasicMaterial({ color: 0xd4af37, transparent: true, opacity: 0.3 })
-    );
-    ring3.rotation.x = Math.PI / 2.1;
+    const ring3Mat = new THREE.MeshBasicMaterial({ color: 0xd4af37, transparent: true, opacity: 0.34 });
+    const ring3 = new THREE.Mesh(new THREE.TorusGeometry(2.58, 0.011, 16, 140), ring3Mat);
+    ring3.rotation.x = Math.PI / 2.08;
     ring3.rotation.y = Math.PI / 6;
     coreGroup.add(ring3);
 
+    // Anello radar tratteggiato esterno
+    const dashGroup = new THREE.Group();
+    const dashGeo = new THREE.BoxGeometry(0.11, 0.014, 0.014);
+    const dashMat = new THREE.MeshBasicMaterial({ color: 0xfae28c, transparent: true, opacity: 0.55 });
+    const dashCount = 36;
+    for (let i = 0; i < dashCount; i++) {
+      const a = (i / dashCount) * Math.PI * 2;
+      const seg = new THREE.Mesh(dashGeo, dashMat);
+      seg.position.set(Math.cos(a) * 2.86, 0, Math.sin(a) * 2.86);
+      seg.rotation.y = -a + Math.PI / 2;
+      dashGroup.add(seg);
+    }
+    dashGroup.rotation.x = 0.22;
+    coreGroup.add(dashGroup);
+
+    // Nodi orbitali luminosi
     const orbitNodes = new THREE.Group();
     const nodeGeo = new THREE.OctahedronGeometry(0.055, 0);
-    const nodeMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.9 });
-    for (let i = 0; i < 6; i++) {
-      const angle = (i / 6) * Math.PI * 2;
+    const nodeMat = new THREE.MeshBasicMaterial({ color: 0xfff4c2, transparent: true, opacity: 0.92 });
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
       const node = new THREE.Mesh(nodeGeo, nodeMat);
-      node.position.set(Math.cos(angle) * 2.24, Math.sin(angle) * 2.24, 0);
+      node.position.set(Math.cos(angle) * 2.22, Math.sin(angle) * 2.22, 0);
       orbitNodes.add(node);
     }
     ring2.add(orbitNodes);
 
-    const particleCount = 650;
-    const positions = new Float32Array(particleCount * 3);
-    for (let i = 0; i < particleCount; i++) {
-      const radius = 2.6 + Math.random() * 2.8;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos((Math.random() * 2) - 1);
-      positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
-      positions[i * 3 + 2] = radius * Math.cos(phi);
-    }
-    const particlesGeo = new THREE.BufferGeometry();
-    particlesGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const particles = new THREE.Points(
-      particlesGeo,
-      new THREE.PointsMaterial({ color: 0xe6c353, size: 0.036, transparent: true, opacity: 0.72 })
-    );
-    scene.add(particles);
+    // Piano griglia olografico inferiore
+    const gridHelper = new THREE.GridHelper(26, 36, 0xd4af37, 0x1b2133);
+    gridHelper.position.y = -2.35;
+    gridHelper.material.transparent = true;
+    gridHelper.material.opacity = 0.22;
+    scene.add(gridHelper);
 
+    // Doppio campo particellare (oro vicino + polvere cosmica profonda)
+    function createParticleField(count, minR, maxR, size, color, opacity) {
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const radius = minR + Math.random() * (maxR - minR);
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos((Math.random() * 2) - 1);
+        pos[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+        pos[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+        pos[i * 3 + 2] = radius * Math.cos(phi);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      return new THREE.Points(
+        geo,
+        new THREE.PointsMaterial({ color, size, transparent: true, opacity })
+      );
+    }
+
+    const goldParticles = createParticleField(520, 2.5, 5.4, 0.036, 0xfae28c, 0.78);
+    const deepParticles = createParticleField(420, 5.2, 11.5, 0.028, 0x7a96cc, 0.42);
+    scene.add(goldParticles);
+    scene.add(deepParticles);
+
+    // Interazione fluida mouse e touch
     let pointerX = 0, pointerY = 0;
-    window.addEventListener('mousemove', (e) => {
-      pointerX = (e.clientX / window.innerWidth - 0.5) * 0.45;
-      pointerY = (e.clientY / window.innerHeight - 0.5) * 0.32;
-    });
+    function updatePointer(clientX, clientY) {
+      pointerX = (clientX / window.innerWidth - 0.5) * 0.55;
+      pointerY = (clientY / window.innerHeight - 0.5) * 0.36;
+    }
+    window.addEventListener('mousemove', (e) => updatePointer(e.clientX, e.clientY), { passive: true });
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches[0]) updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
 
     let aiState = 'IDLE';
     const clock = new THREE.Clock();
+    const targetCoreColor = new THREE.Color(0xe5c14d);
+    const targetHeartColor = new THREE.Color(0xffe594);
+    let isPageVisible = true;
+
+    document.addEventListener('visibilitychange', () => {
+      isPageVisible = !document.hidden;
+    });
 
     function animate3D() {
       requestAnimationFrame(animate3D);
+      if (!isPageVisible) return;
+
       const t = clock.getElapsedTime();
-      let speed = 0.28, pulseAmp = 0.045, pulseFreq = 2.1;
+      let speed = 0.32, pulseAmp = 0.045, pulseFreq = 2.1;
 
       if (aiState === 'LISTENING') {
-        speed = 0.7; pulseAmp = 0.12; pulseFreq = 6.0;
-        coreMat.color.setHex(0x52d681);
-        heartMesh.material.color.setHex(0x98f5b8);
+        speed = 0.78; pulseAmp = 0.12; pulseFreq = 6.2;
+        targetCoreColor.setHex(0x52d681);
+        targetHeartColor.setHex(0xb2f7ca);
       } else if (aiState === 'THINKING') {
-        speed = 1.45; pulseAmp = 0.095; pulseFreq = 9.0;
-        coreMat.color.setHex(0x7aa2f7);
-        heartMesh.material.color.setHex(0xb8ceff);
+        speed = 1.55; pulseAmp = 0.095; pulseFreq = 9.5;
+        targetCoreColor.setHex(0x7aa2f7);
+        targetHeartColor.setHex(0xc4d7ff);
       } else if (aiState === 'SPEAKING') {
-        speed = 0.9; pulseAmp = 0.16; pulseFreq = 11.0;
-        coreMat.color.setHex(0xf3d266);
-        heartMesh.material.color.setHex(0xfff4c2);
+        speed = 0.98; pulseAmp = 0.165; pulseFreq = 11.2;
+        targetCoreColor.setHex(0xfae28c);
+        targetHeartColor.setHex(0xfff7d6);
       } else {
-        coreMat.color.setHex(0xe2be4b);
-        heartMesh.material.color.setHex(0xffe48f);
+        targetCoreColor.setHex(0xe5c14d);
+        targetHeartColor.setHex(0xffe594);
       }
 
-      const scale = 1 + Math.sin(t * pulseFreq) * pulseAmp;
-      const heartScale = 1 + Math.cos(t * pulseFreq * 1.3) * (pulseAmp * 1.4);
-      coreMesh.scale.set(scale, scale, scale);
-      coreGlowShell.scale.set(scale * 0.96, scale * 0.96, scale * 0.96);
-      heartMesh.scale.set(heartScale, heartScale, heartScale);
+      coreMat.color.lerp(targetCoreColor, 0.08);
+      shellMat.color.lerp(targetCoreColor, 0.08);
+      haloMat.color.lerp(targetCoreColor, 0.08);
+      heartMat.color.lerp(targetHeartColor, 0.1);
 
-      coreMesh.rotation.y += 0.005 * speed;
-      coreMesh.rotation.x += 0.0022 * speed;
+      const scale = 1 + Math.sin(t * pulseFreq) * pulseAmp;
+      const heartScale = 1 + Math.cos(t * pulseFreq * 1.35) * (pulseAmp * 1.5);
+      coreMesh.scale.set(scale, scale, scale);
+      coreGlowShell.scale.set(scale * 0.95, scale * 0.95, scale * 0.95);
+      heartMesh.scale.set(heartScale, heartScale, heartScale);
+      haloMesh.scale.set(heartScale * 1.15, heartScale * 1.15, heartScale * 1.15);
+
+      coreGroup.position.y = 0.52 + Math.sin(t * 1.3) * 0.06;
+
+      coreMesh.rotation.y += 0.0048 * speed;
+      coreMesh.rotation.x += 0.002 * speed;
       innerMesh.rotation.y -= 0.011 * speed;
       innerMesh.rotation.z += 0.0065 * speed;
-      ring1.rotation.z += 0.0045 * speed;
-      ring2.rotation.z -= 0.0055 * speed;
-      ring3.rotation.y += 0.0035 * speed;
-      particles.rotation.y = t * 0.032;
-      particles.rotation.x = Math.sin(t * 0.15) * 0.08;
 
-      coreGroup.rotation.y += (pointerX - coreGroup.rotation.y) * 0.04;
-      coreGroup.rotation.x += (pointerY - coreGroup.rotation.x) * 0.04;
+      ring1.rotation.z += 0.0048 * speed;
+      ring1.rotation.y = Math.sin(t * 0.5) * 0.18;
+      ring2.rotation.z -= 0.0056 * speed;
+      ring3.rotation.y += 0.0038 * speed;
+      dashGroup.rotation.y -= 0.0032 * speed;
+
+      goldParticles.rotation.y = t * 0.032;
+      goldParticles.rotation.x = Math.sin(t * 0.16) * 0.07;
+      deepParticles.rotation.y = -t * 0.014;
+      gridHelper.position.z = (t * 0.35) % (26 / 36);
+
+      coreGroup.rotation.y += (pointerX - coreGroup.rotation.y) * 0.045;
+      coreGroup.rotation.x += (pointerY - coreGroup.rotation.x) * 0.045;
+      camera.position.x += (pointerX * 0.65 - camera.position.x) * 0.04;
+      camera.lookAt(0, 0.25, 0);
 
       renderer.render(scene, camera);
     }
@@ -923,8 +1043,10 @@
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     });
 
+    /* ==================== LOGICA OPERATIVA ORIGINALE INTATTA ==================== */
     const messagesEl = document.getElementById('messages');
     const interimEl = document.getElementById('interim-box');
     const statusTextEl = document.getElementById('status-text');
