@@ -301,9 +301,41 @@ async function startWhatsApp() {
             text = await transcribeAudioMessage(msg);
           }
 
-          if (!text) continue;
+          let base64Image = '';
+          let imageMimeType = '';
+          let isImage = false;
+          if (msg.message.imageMessage) {
+            isImage = true;
+            pushWaLog('INFO', `Foto WA ricevuta da ${phone}, avvio download...`, { phone });
+            try {
+              const imgBuffer = await downloadMediaMessage(
+                msg,
+                'buffer',
+                {},
+                {
+                  logger: pino({ level: 'silent' }),
+                  reuploadRequest: sock.updateMediaMessage
+                }
+              );
+              if (imgBuffer && imgBuffer.length > 0) {
+                base64Image = Buffer.from(imgBuffer).toString('base64');
+                imageMimeType = (msg.message.imageMessage.mimetype || 'image/jpeg').split(';')[0].trim();
+              }
+            } catch (errImg) {
+              pushWaLog('ERROR', 'Errore download foto WA: ' + errImg.message);
+            }
+            if (!text) {
+              text = 'L’utente ha inviato una foto senza testo aggiuntivo.';
+            }
+          }
 
-          pushWaLog('INBOUND', `Da ${contactName || phone} (${phone}): "${text}"`, { phone, contactName });
+          if (!text && !base64Image) continue;
+
+          pushWaLog(
+            'INBOUND',
+            `Da ${contactName || phone} (${phone}) [${isImage ? 'FOTO' : (isVoice ? 'VOCALE' : 'TESTO')}]: "${text}"`,
+            { phone, contactName }
+          );
 
           const data = await forwardToAppsScript({
             action: 'whatsapp_inbound',
@@ -311,6 +343,9 @@ async function startWhatsApp() {
             contactName,
             message: text,
             isVoice,
+            isImage,
+            base64Image,
+            imageMimeType,
             source: 'baileys_bridge'
           });
 
