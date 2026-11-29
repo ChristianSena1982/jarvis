@@ -18,6 +18,7 @@ app.use(express.json({ limit: '25mb' }));
 const PORT = process.env.PORT || 3000;
 const APPS_SCRIPT_EXEC_URL = (process.env.APPS_SCRIPT_EXEC_URL || '').trim();
 const BRIDGE_TOKEN = (process.env.BRIDGE_TOKEN || '').trim();
+const JARVIS_SECRET_KEY = (process.env.JARVIS_SECRET_KEY || '1212').trim();
 const AUTH_DIR = path.join(__dirname, 'auth_info_baileys');
 
 let sock = null;
@@ -42,12 +43,17 @@ async function forwardToAppsScript(payload) {
     return null;
   }
 
+  const bodyWithAuth = {
+    ...payload,
+    authKey: payload.authKey || JARVIS_SECRET_KEY
+  };
+
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const resp = await fetch(APPS_SCRIPT_EXEC_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(bodyWithAuth),
         redirect: 'follow'
       });
       const text = await resp.text();
@@ -290,6 +296,50 @@ app.get('/qr', (req, res) => {
     phone: connectedPhone,
     qr: latestQr || ''
   });
+});
+
+app.post('/reset-qr', async (req, res) => {
+  if (!checkAuth(req, res)) return;
+  try {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    if (sock) {
+      try {
+        sock.ev.removeAllListeners();
+        sock.end(undefined);
+      } catch (e) {}
+      sock = null;
+    }
+
+    latestQr = '';
+    connectedPhone = '';
+    connectionStatus = 'STARTING';
+
+    if (fs.existsSync(AUTH_DIR)) {
+      fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+    }
+    await forwardToAppsScript({ action: 'whatsapp_session', subAction: 'save', files: {} });
+
+    isStartingSocket = false;
+    await startWhatsApp();
+
+    for (let i = 0; i < 12; i++) {
+      if (latestQr || connectionStatus === 'CONNECTED') break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+
+    return res.json({
+      ok: true,
+      connected: connectionStatus === 'CONNECTED',
+      status: connectionStatus,
+      phone: connectedPhone,
+      qr: latestQr || ''
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
 app.get('/status', (req, res) => {
