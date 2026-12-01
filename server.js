@@ -26,10 +26,14 @@ let latestQr = '';
 let connectionStatus = 'STARTING';
 let connectedPhone = '';
 let isStartingSocket = false;
+let isResettingSession = false;
 let reconnectTimer = null;
 let backupTimer = null;
 let qrCycleCount = 0;
+let auth401Count = 0;
+let last401At = 0;
 const MAX_QR_CYCLES = 5;
+const MAX_401_RESETS = 2;
 const waLogs = [];
 
 function pushWaLog(level, message, meta = {}) {
@@ -122,7 +126,7 @@ function collectAuthFilesBase64() {
 }
 
 async function backupAuthToAppsScript() {
-  if (!APPS_SCRIPT_EXEC_URL || !fs.existsSync(AUTH_DIR)) return;
+  if (!APPS_SCRIPT_EXEC_URL || !fs.existsSync(AUTH_DIR) || connectionStatus !== 'CONNECTED') return;
   try {
     const files = collectAuthFilesBase64();
     const entries = Object.entries(files);
@@ -150,6 +154,54 @@ function scheduleAuthBackup(delayMs = 2500) {
     backupTimer = null;
     backupAuthToAppsScript();
   }, delayMs);
+}
+
+async function wipeAuthSession({ clearRemote = true, allowNewQr = true } = {}) {
+  if (isResettingSession) return;
+  isResettingSession = true;
+
+  try {
+    clearReconnectTimer();
+    if (backupTimer) {
+      clearTimeout(backupTimer);
+      backupTimer = null;
+    }
+
+    if (sock) {
+      try {
+        sock.ev.removeAllListeners();
+        sock.end(undefined);
+      } catch (e) {}
+      sock = null;
+    }
+
+    latestQr = '';
+    connectedPhone = '';
+    qrCycleCount = 0;
+
+    if (fs.existsSync(AUTH_DIR)) {
+      fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+    }
+
+    if (clearRemote) {
+      await forwardToAppsScript({
+        action: 'whatsapp_session',
+        subAction: 'save',
+        resetFirst: true,
+        files: {}
+      });
+    }
+
+    if (allowNewQr) {
+      connectionStatus = 'STARTING';
+      isStartingSocket = false;
+      await startWhatsApp();
+    } else {
+      connectionStatus = 'LOGGED_OUT';
+    }
+  } finally {
+    isResettingSession = false;
+  }
 }
 
 async function transcribeAudioMessage(msg) {
@@ -188,7 +240,7 @@ async function transcribeAudioMessage(msg) {
   }
 }
 
-async function waitForQrOrConnection(maxWaitMs = 12000) {
+async function waitForQrOrConnection(maxWaitMs = 15000) {
   const start = Date.now();
   while (Date.now() - start < maxWaitMs) {
     if (latestQr || connectionStatus === 'CONNECTED') break;
@@ -197,7 +249,7 @@ async function waitForQrOrConnection(maxWaitMs = 12000) {
 }
 
 async function startWhatsApp() {
-  if (isStartingSocket) return;
+  if (isStartingSocket || isResettingSession) return;
   isStartingSocket = true;
   clearReconnectTimer();
 
@@ -234,10 +286,12 @@ async function startWhatsApp() {
 
     sock.ev.on('creds.update', async () => {
       await saveCreds();
-      scheduleAuthBackup(2500);
+      if (connectionStatus === 'CONNECTED') {
+        scheduleAuthBackup(2500);
+      }
     });
 
-    sock.ev.on('connection.update', (update) => {
+    sock.ev.on('connection.update', async (update) => {
       const { connection, lastDisconnect, qr } = update;
 
       if (qr) {
@@ -249,6 +303,7 @@ async function startWhatsApp() {
       if (connection === 'open') {
         latestQr = '';
         qrCycleCount = 0;
+        auth401Count = 0;
         connectionStatus = 'CONNECTED';
         connectedPhone = (sock.user && sock.user.id) ? sock.user.id.split(':')[0] : '';
         pushWaLog('INFO', 'WhatsApp connesso: ' + (connectedPhone || 'numero attivo'));
@@ -261,11 +316,24 @@ async function startWhatsApp() {
         pushWaLog('WARN', 'Connessione WhatsApp chiusa. Codice: ' + (statusCode || 'sconosciuto') + ' | Motivo: ' + reason);
 
         if (statusCode === DisconnectReason.loggedOut || statusCode === 401) {
-          connectionStatus = 'LOGGED_OUT';
-          connectedPhone = '';
-          latestQr = '';
-          qrCycleCount = 0;
-          pushWaLog('WARN', 'Sessione disconnessa dal telefono. Usa /reset-qr per rigenerare il QR code.');
+          const now = Date.now();
+          if (now - last401At < 60000) {
+            auth401Count += 1;
+          } else {
+            auth401Count = 1;
+          }
+          last401At = now;
+
+          if (auth401Count > MAX_401_RESETS) {
+            connectionStatus = 'LOGGED_OUT';
+            connectedPhone = '';
+            latestQr = '';
+            pushWaLog('WARN', 'Troppi errori 401 consecutivi. Premi "Reset QR" per riprovare.');
+            return;
+          }
+
+          pushWaLog('WARN', `Errore 401/loggedOut (${auth401Count}/${MAX_401_RESETS}): pulizia sessione e rigenerazione QR...`);
+          await wipeAuthSession({ clearRemote: true, allowNewQr: true });
           return;
         }
 
@@ -395,12 +463,15 @@ app.get('/qr', async (req, res) => {
   if (!checkAuth(req, res)) return;
 
   if (connectionStatus !== 'CONNECTED') {
-    if (!latestQr && !isStartingSocket) {
+    if (connectionStatus === 'LOGGED_OUT' || connectionStatus === 'QR_EXPIRED') {
+      auth401Count = 0;
+      await wipeAuthSession({ clearRemote: true, allowNewQr: true });
+    } else if (!latestQr && !isStartingSocket && !isResettingSession) {
       qrCycleCount = 0;
       startWhatsApp();
     }
     if (!latestQr) {
-      await waitForQrOrConnection(12000);
+      await waitForQrOrConnection(15000);
     }
   }
 
@@ -429,11 +500,12 @@ app.post('/reconnect', async (req, res) => {
   if (!checkAuth(req, res)) return;
   try {
     qrCycleCount = 0;
+    auth401Count = 0;
     connectionStatus = 'STARTING';
     await restoreAuthFromAppsScript();
     isStartingSocket = false;
-    startWhatsApp();
-    await waitForQrOrConnection(10000);
+    await startWhatsApp();
+    await waitForQrOrConnection(12000);
     return res.json({
       ok: true,
       connected: connectionStatus === 'CONNECTED',
@@ -446,31 +518,12 @@ app.post('/reconnect', async (req, res) => {
   }
 });
 
-app.post('/reset-qr', async (req, res) => {
+async function handleResetQr(req, res) {
   if (!checkAuth(req, res)) return;
   try {
-    clearReconnectTimer();
-    if (sock) {
-      try {
-        sock.ev.removeAllListeners();
-        sock.end(undefined);
-      } catch (e) {}
-      sock = null;
-    }
-
-    latestQr = '';
-    connectedPhone = '';
-    qrCycleCount = 0;
-    connectionStatus = 'STARTING';
-
-    if (fs.existsSync(AUTH_DIR)) {
-      fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-    }
-    await forwardToAppsScript({ action: 'whatsapp_session', subAction: 'save', resetFirst: true, files: {} });
-
-    isStartingSocket = false;
-    startWhatsApp();
-    await waitForQrOrConnection(12000);
+    auth401Count = 0;
+    await wipeAuthSession({ clearRemote: true, allowNewQr: true });
+    await waitForQrOrConnection(15000);
 
     return res.json({
       ok: true,
@@ -482,7 +535,10 @@ app.post('/reset-qr', async (req, res) => {
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
-});
+}
+
+app.post('/reset-qr', handleResetQr);
+app.get('/reset-qr', handleResetQr);
 
 app.get('/status', (req, res) => {
   if (!checkAuth(req, res)) return;
