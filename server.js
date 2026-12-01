@@ -67,6 +67,7 @@ function scheduleReconnect(delayMs = 3500) {
 
 async function forwardToAppsScript(payload) {
   if (!APPS_SCRIPT_EXEC_URL) {
+    pushWaLog('WARN', 'APPS_SCRIPT_EXEC_URL non impostato su Render.');
     return null;
   }
 
@@ -84,7 +85,12 @@ async function forwardToAppsScript(payload) {
         redirect: 'follow'
       });
       const text = await resp.text();
-      return JSON.parse(text);
+      try {
+        return JSON.parse(text);
+      } catch (parseErr) {
+        pushWaLog('ERROR', `Risposta non JSON da Apps Script (HTTP ${resp.status}): ${text.slice(0, 180)}`);
+        return null;
+      }
     } catch (err) {
       pushWaLog('ERROR', `Tentativo ${attempt} verso Apps Script fallito: ${err.message}`);
       if (attempt < 2) {
@@ -376,7 +382,7 @@ async function startWhatsApp() {
           const remoteJid = msg.key.remoteJid || '';
           if (remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') continue;
 
-          const phone = remoteJid.replace(/@s\.whatsapp\.net$/, '');
+          const phone = remoteJid.replace(/@s\.whatsapp\.net$/, '').replace(/@lid$/, '');
           const contactName = (msg.pushName || '').trim();
 
           let text = (
@@ -424,13 +430,14 @@ async function startWhatsApp() {
 
           pushWaLog(
             'INBOUND',
-            `Da ${contactName || phone} (${phone}) [${isImage ? 'FOTO' : (isVoice ? 'VOCALE' : 'TESTO')}]: "${text}"`,
-            { phone, contactName }
+            `Da ${contactName || phone} (${remoteJid}) [${isImage ? 'FOTO' : (isVoice ? 'VOCALE' : 'TESTO')}]: "${text}"`,
+            { phone, contactName, remoteJid }
           );
 
           const data = await forwardToAppsScript({
             action: 'whatsapp_inbound',
             phone,
+            remoteJid,
             contactName,
             message: text,
             isVoice,
@@ -440,9 +447,18 @@ async function startWhatsApp() {
             source: 'baileys_bridge'
           });
 
+          pushWaLog(
+            'INFO',
+            `Risposta Apps Script: ok=${Boolean(data && data.ok)} auto=${Boolean(data && data.autoReplyEnabled)} replyLen=${data && data.reply ? String(data.reply).length : 0}`
+          );
+
           if (data && data.ok && data.autoReplyEnabled && data.reply && sock) {
             await sock.sendMessage(remoteJid, { text: String(data.reply) });
-            pushWaLog('OUTBOUND', `Risposta inviata a ${phone}: "${String(data.reply)}"`, { phone });
+            pushWaLog('OUTBOUND', `Risposta inviata a ${remoteJid}: "${String(data.reply).slice(0, 140)}"`, { phone });
+          } else if (!data && sock) {
+            const fallbackReply = `Ciao${contactName ? ' ' + contactName : ''}, ho ricevuto il tuo messaggio ma il collegamento con Apps Script non ha risposto in tempo. Riprova tra qualche secondo.`;
+            await sock.sendMessage(remoteJid, { text: fallbackReply });
+            pushWaLog('OUTBOUND', `Fallback inviato a ${remoteJid}`, { phone });
           }
         } catch (errMsg) {
           pushWaLog('ERROR', 'Errore gestione messaggio in ingresso: ' + errMsg.message);
