@@ -31,18 +31,6 @@ let backupTimer = null;
 let qrCycleCount = 0;
 const MAX_QR_CYCLES = 3;
 const waLogs = [];
-const recentMessageIds = new Set();
-
-function rememberMessageId(id) {
-  if (!id) return false;
-  if (recentMessageIds.has(id)) return true;
-  recentMessageIds.add(id);
-  if (recentMessageIds.size > 1500) {
-    const first = recentMessageIds.values().next().value;
-    recentMessageIds.delete(first);
-  }
-  return false;
-}
 
 function pushWaLog(level, message, meta = {}) {
   const entry = {
@@ -102,38 +90,6 @@ async function forwardToAppsScript(payload) {
     }
   }
   return null;
-}
-
-function extractPhoneFromJid(jid = '') {
-  const cleanPart = String(jid).split('@')[0].split(':')[0];
-  const digits = cleanPart.replace(/\D/g, '');
-  return digits ? `+${digits}` : '';
-}
-
-async function saveConversationRecord({
-  phone,
-  remoteJid,
-  contactName,
-  direction,
-  messageType,
-  messageText,
-  messageId = '',
-  timestamp = ''
-}) {
-  if (!phone) return;
-  await forwardToAppsScript({
-    action: 'whatsapp_archive_message',
-    phone,
-    remoteJid: remoteJid || '',
-    contactName: contactName || '',
-    direction: direction || 'INBOUND',
-    messageType: messageType || 'text',
-    message: messageText || '',
-    messageId: messageId || '',
-    timestamp: timestamp || new Date().toISOString(),
-    connectedAccount: connectedPhone ? `+${connectedPhone.replace(/\D/g, '')}` : '',
-    source: 'baileys_bridge'
-  });
 }
 
 async function restoreAuthFromAppsScript() {
@@ -319,105 +275,61 @@ async function startWhatsApp() {
     });
 
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
-      if (!Array.isArray(messages)) return;
-      if (type !== 'notify' && type !== 'append') return;
+      if (type !== 'notify' || !Array.isArray(messages)) return;
 
       for (const msg of messages) {
         try {
-          if (!msg.message) continue;
-          const msgId = msg.key?.id || '';
-          if (msgId && rememberMessageId(msgId)) continue;
+          if (!msg.message || msg.key.fromMe) continue;
+          const remoteJid = msg.key.remoteJid || '';
+          if (remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') continue;
 
-          const remoteJid = msg.key?.remoteJid || '';
-          if (!remoteJid || remoteJid === 'status@broadcast' || remoteJid.endsWith('@newsletter')) continue;
-
-          const participantJid = msg.key?.participant || '';
-          const targetJid = remoteJid.endsWith('@g.us') && participantJid ? participantJid : remoteJid;
-          const phone = extractPhoneFromJid(targetJid);
-          if (!phone) continue;
-
-          const isFromMe = Boolean(msg.key?.fromMe);
-          const contactName = isFromMe ? '' : (msg.pushName || '').trim();
-          const msgTimestamp = msg.messageTimestamp
-            ? new Date(Number(msg.messageTimestamp) * 1000).toISOString()
-            : new Date().toISOString();
+          const phone = remoteJid.replace(/@s\.whatsapp\.net$/, '');
+          const contactName = (msg.pushName || '').trim();
 
           let text = (
             msg.message.conversation ||
             msg.message.extendedTextMessage?.text ||
             msg.message.imageMessage?.caption ||
             msg.message.videoMessage?.caption ||
-            msg.message.documentMessage?.caption ||
             ''
           ).trim();
 
-          let messageType = 'text';
           let isVoice = false;
-          let isImage = false;
+          if (!text && msg.message.audioMessage) {
+            isVoice = true;
+            pushWaLog('INFO', `Vocale WA ricevuto da ${phone}, avvio trascrizione...`, { phone });
+            text = await transcribeAudioMessage(msg);
+          }
+
           let base64Image = '';
           let imageMimeType = '';
-
-          if (msg.message.audioMessage) {
-            isVoice = true;
-            messageType = 'voice';
-            if (!isFromMe) {
-              pushWaLog('INFO', `Vocale WA ricevuto da ${phone}, avvio trascrizione...`, { phone });
-              text = await transcribeAudioMessage(msg);
-            } else if (!text) {
-              text = '[Messaggio vocale inviato]';
-            }
-          }
-
+          let isImage = false;
           if (msg.message.imageMessage) {
             isImage = true;
-            messageType = 'image';
-            if (!isFromMe) {
-              pushWaLog('INFO', `Foto WA ricevuta da ${phone}, avvio download...`, { phone });
-              try {
-                const imgBuffer = await downloadMediaMessage(
-                  msg,
-                  'buffer',
-                  {},
-                  {
-                    logger: pino({ level: 'silent' }),
-                    reuploadRequest: sock.updateMediaMessage
-                  }
-                );
-                if (imgBuffer && imgBuffer.length > 0) {
-                  base64Image = Buffer.from(imgBuffer).toString('base64');
-                  imageMimeType = (msg.message.imageMessage.mimetype || 'image/jpeg').split(';')[0].trim();
+            pushWaLog('INFO', `Foto WA ricevuta da ${phone}, avvio download...`, { phone });
+            try {
+              const imgBuffer = await downloadMediaMessage(
+                msg,
+                'buffer',
+                {},
+                {
+                  logger: pino({ level: 'silent' }),
+                  reuploadRequest: sock.updateMediaMessage
                 }
-              } catch (errImg) {
-                pushWaLog('ERROR', 'Errore download foto WA: ' + errImg.message);
+              );
+              if (imgBuffer && imgBuffer.length > 0) {
+                base64Image = Buffer.from(imgBuffer).toString('base64');
+                imageMimeType = (msg.message.imageMessage.mimetype || 'image/jpeg').split(';')[0].trim();
               }
+            } catch (errImg) {
+              pushWaLog('ERROR', 'Errore download foto WA: ' + errImg.message);
             }
             if (!text) {
-              text = isFromMe ? '[Foto inviata]' : 'L’utente ha inviato una foto senza testo aggiuntivo.';
+              text = 'L’utente ha inviato una foto senza testo aggiuntivo.';
             }
           }
 
-          if (!text && !base64Image) {
-            messageType = Object.keys(msg.message)[0] || 'media';
-            text = `[Contenuto ${messageType}]`;
-          }
-
-          // Salva SEMPRE numero e messaggio (sia in entrata che in uscita) nello storico
-          await saveConversationRecord({
-            phone,
-            remoteJid,
-            contactName,
-            direction: isFromMe ? 'OUTBOUND' : 'INBOUND',
-            messageType,
-            messageText: text,
-            messageId: msgId,
-            timestamp: msgTimestamp
-          });
-
-          // Se è un messaggio in uscita, non attivare auto-risposta AI
-          if (isFromMe) {
-            pushWaLog('OUTBOUND', `Archiviato messaggio inviato a ${phone}: "${text.slice(0, 120)}"`, { phone });
-            continue;
-          }
+          if (!text && !base64Image) continue;
 
           pushWaLog(
             'INBOUND',
@@ -438,23 +350,13 @@ async function startWhatsApp() {
           });
 
           if (data && data.ok && data.autoReplyEnabled && data.reply && sock) {
-            const sentMsg = await sock.sendMessage(remoteJid, { text: String(data.reply) });
+            await sock.sendMessage(remoteJid, { text: String(data.reply) });
             pushWaLog('OUTBOUND', `Risposta inviata a ${phone}: "${String(data.reply)}"`, { phone });
-            await saveConversationRecord({
-              phone,
-              remoteJid,
-              contactName,
-              direction: 'OUTBOUND',
-              messageType: 'bot_reply',
-              messageText: String(data.reply),
-              messageId: sentMsg?.key?.id || '',
-              timestamp: new Date().toISOString()
-            });
           } else if (data && data.ok && !data.autoReplyEnabled) {
             pushWaLog('INFO', `Auto-risposta OFF: nessuna risposta inviata a ${phone}.`, { phone });
           }
         } catch (errMsg) {
-          pushWaLog('ERROR', 'Errore gestione messaggio: ' + errMsg.message);
+          pushWaLog('ERROR', 'Errore gestione messaggio in ingresso: ' + errMsg.message);
         }
       }
     });
@@ -596,19 +498,8 @@ app.post('/send', async (req, res) => {
     if (!rawPhone || !text) {
       return res.status(400).json({ ok: false, error: 'phone e message/reply sono obbligatori' });
     }
-    const jid = rawPhone + '@s.whatsapp.net';
-    const sent = await sock.sendMessage(jid, { text });
+    await sock.sendMessage(rawPhone + '@s.whatsapp.net', { text });
     pushWaLog('OUTBOUND', `Invio manuale a ${rawPhone}: "${text.slice(0, 140)}"`, { phone: rawPhone });
-    await saveConversationRecord({
-      phone: `+${rawPhone}`,
-      remoteJid: jid,
-      contactName: '',
-      direction: 'OUTBOUND',
-      messageType: 'manual_send',
-      messageText: text,
-      messageId: sent?.key?.id || '',
-      timestamp: new Date().toISOString()
-    });
     return res.json({ ok: true, phone: rawPhone });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
