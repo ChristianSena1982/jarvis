@@ -58,7 +58,7 @@ function clearReconnectTimer() {
 }
 
 function scheduleReconnect(delayMs = 3500) {
-  if (reconnectTimer) return;
+  if (reconnectTimer || isResettingSession) return;
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
     startWhatsApp();
@@ -95,8 +95,17 @@ async function forwardToAppsScript(payload) {
   return null;
 }
 
-async function restoreAuthFromAppsScript() {
+function hasLocalCreds() {
+  return fs.existsSync(path.join(AUTH_DIR, 'creds.json'));
+}
+
+async function restoreAuthFromAppsScript(force = false) {
   if (!APPS_SCRIPT_EXEC_URL) return;
+  if (!force && hasLocalCreds()) {
+    pushWaLog('INFO', 'Credenziali locali già presenti, salto il ripristino da Apps Script.');
+    return;
+  }
+
   try {
     const json = await forwardToAppsScript({ action: 'whatsapp_session', subAction: 'load' });
     if (json && json.ok && json.files && Object.keys(json.files).length > 0) {
@@ -272,7 +281,10 @@ async function startWhatsApp() {
       version = [2, 3000, 1015901307];
     }
 
-    connectionStatus = 'STARTING';
+    if (connectionStatus !== 'CONNECTED') {
+      connectionStatus = 'STARTING';
+    }
+
     sock = makeWASocket({
       version,
       auth: state,
@@ -502,7 +514,7 @@ app.post('/reconnect', async (req, res) => {
     qrCycleCount = 0;
     auth401Count = 0;
     connectionStatus = 'STARTING';
-    await restoreAuthFromAppsScript();
+    await restoreAuthFromAppsScript(true);
     isStartingSocket = false;
     await startWhatsApp();
     await waitForQrOrConnection(12000);
@@ -572,6 +584,6 @@ app.post('/send', async (req, res) => {
 
 app.listen(PORT, async () => {
   pushWaLog('INFO', 'JARVIS WhatsApp Bridge attivo sulla porta ' + PORT);
-  await restoreAuthFromAppsScript();
+  await restoreAuthFromAppsScript(false);
   startWhatsApp();
 });
